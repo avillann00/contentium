@@ -5,23 +5,47 @@ import { FaYoutube } from 'react-icons/fa'
 import { SiTiktok } from 'react-icons/si'
 import { FaInstagram } from 'react-icons/fa'
 import { FaFacebook } from 'react-icons/fa'
+import { signIn, useSession } from 'next-auth/react'
+import { useRouter } from 'next/navigation'
+import { useEffect } from 'react'
 
 export default function Connections(){
+  const { data: session, status } = useSession()
+  const router = useRouter()
   const connections = [
-    { name: 'Youtube', icon: <FaYoutube /> },
-    { name: 'TikTok', icon: <SiTiktok /> },
-    { name: 'X', icon: <SiX /> },
-    { name: 'Instagram', icon: <FaInstagram /> },
-    { name: 'Facebook', icon: <FaFacebook /> }
+    { name: 'Youtube', icon: <FaYoutube />, provider: 'google' },
+    { name: 'TikTok', icon: <SiTiktok />, provider: 'tiktok' },
+    { name: 'X', icon: <SiX />, provider: 'twitter' },
+    { name: 'Instagram', icon: <FaInstagram />, provider: 'instagram' },
+    { name: 'Facebook', icon: <FaFacebook />, provider: 'facebook' }
   ]
+
+  const handleConnection = async (provider: string, platformName: string) => {
+    try {
+      const platformParam = provider === 'twitter' ? 'twitter' : platformName.toLowerCase()
+      sessionStorage.setItem('pendingConnection', platformParam)
+      
+      await signIn(provider, { redirect: true, callbackUrl: `/dashboard/profile/connections/link?platform=${provider}` })
+      
+    }
+    catch (error) {
+      console.error('SignIn error:', error)
+      sessionStorage.removeItem('pendingConnection')
+    }
+  }
 
   const mappedConnections = connections.map((connection) => (
     <button 
-      className='text-black border border-black rounded-lg shadow-md px-4 py-4 flex flex-col items-center bg-white min-h-1/4 min-w-1/4' 
+      className='text-black hover:bg-gray-200 rounded-lg shadow-md px-4 py-4 flex flex-col items-center bg-white min-h-1/4 min-w-1/4' 
       key={connection.name}
+      onClick={() => handleConnection(connection.provider, connection.name)}
+      disabled={connection.provider !== 'twitter'} 
     >
       {connection.name}
       {connection.icon}
+      {connection.provider !== 'twitter' && (
+        <span className="text-xs text-gray-500 mt-1">Coming Soon</span>
+      )}
     </button>
   ))
 

@@ -2,6 +2,8 @@
 
 import { useSession, signOut } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
+import { getUserFromCookie } from '@/utils/cookies'
+import { useState, useEffect } from 'react'
 
 type ExtendedUser = {
   name?: string | null
@@ -16,7 +18,13 @@ export default function Profile(){
   const { data: session, status } = useSession()
   const router = useRouter()
 
-  const user = session?.user as ExtendedUser | undefined
+  const [cookieUser, setCookieUser] = useState<ExtendedUser | null>(null)
+
+  useEffect(() => {
+    if(typeof window === 'undefined') return
+
+      setCookieUser(getUserFromCookie())
+  }, [])
 
   if(!session){
     return(
@@ -31,7 +39,7 @@ export default function Profile(){
     )
   }
 
-  if(!user){
+  if(!cookieUser){
     return(
       <div className='w-screen h-screen flex items-center justify-center'>
         <h1>User info not available</h1>
@@ -45,16 +53,21 @@ export default function Profile(){
       <h1 className='text-black text-3xl mt-15'>Profile</h1>
 
       <div className='text-black text-center flex flex-col gap-4'>
-        {((user.first_name && user.last_name) || user.name) && <h1 className='text-xl'>Name</h1>}
-        {user.first_name && <h1 className='' >{user.first_name}</h1>}
-        {user.last_name && <h1 className='' >{user.last_name}</h1>}
-        {user.name && <h1 className='' >{user.name}</h1>}
+        {((cookieUser.first_name && cookieUser.last_name) || cookieUser.name) && <h1 className='text-xl'>Name</h1>}
+        {cookieUser.name ? (
+          <h1 className='' >{cookieUser.name}</h1>
+        ) : (
+          <>
+            <h1 className='' >{cookieUser.first_name}</h1> 
+            <h1 className='' >{cookieUser.last_name}</h1>
+          </>
+        )}
 
         <h1 className='text-xl'>Email</h1>
-        {user.email && <h1 className='' >{user.email}</h1>}
+        {cookieUser.email && <h1 className='' >{cookieUser.email}</h1>}
 
-        {user.username && <h1 className='text-xl'>Username</h1>}
-        {user.username && <h1 className='' >{user.username}</h1>}
+        {cookieUser.username && <h1 className='text-xl'>Username</h1>}
+        {cookieUser.username && <h1 className='' >{cookieUser.username}</h1>}
       </div>
 
       <button 

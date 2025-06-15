@@ -20,36 +20,84 @@ type Connection = {
   updated_at: string,
 }
 
+type User = {
+  name: string
+  email: string
+  image: string
+  id: number
+  first_name: string
+  last_name: string
+  username: string
+  is_pro: boolean
+}
+
 export default function Dashboard(){
   const { data: session, status } = useSession()
-
   const [connections, setConnections] = useState<Connection[]>([])
-
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const router = useRouter()
+
+  const [user, setUser] = useState<User>({
+    name: '',
+    email: '',
+    image: '',
+    id: 0,
+    first_name: '',
+    last_name: '',
+    username: '',
+    is_pro: false
+  })
 
   useEffect(() => {
     if(status !== 'authenticated'){
-      alert('Not authenticated')
+      setLoading(false)
       return
     }
 
-    const getConnections = async () => {
-      console.log('Access Token:', session?.accessToken);
+    const setTheUser = async () => {
+      setUser({
+        name: session?.user?.name,
+        email: session?.user?.email,
+        image: session?.user?.image,
+        id: session?.user?.id,
+        first_name: session?.user?.first_name,
+        last_name: session?.user?.last_name,
+        username: session?.user?.username,
+        is_pro: session?.user?.is_pro
+      })
+    }
 
+    const getConnections = async () => {
       try{
-        const response = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/socials/connections`, {
-          headers: {
-            Authorization: `Bearer ${session.accessToken}`
-          }
-        })
+        const response = await axios.get('/api/django/socials/connections')
         setConnections(response.data)
+        setError(null)
       }
       catch(error){
-        console.error(error)
+        console.error('Failed to fetch connections:', error)
+        if (axios.isAxiosError(error)) {
+          console.error('Error status:', error.response?.status);
+          console.error('Error data:', error.response?.data);
+          
+          if (error.response?.status === 401) {
+            setError('Authentication failed. Please try logging in again.');
+          }
+          else {
+            setError('Failed to load connections. Please try again.');
+          }
+        }
+        else {
+          setError('An unexpected error occurred.');
+        }
+      }
+      finally {
+        setLoading(false)
       }
     }
 
     getConnections()
+    setTheUser()
   }, [status, session])
 
   const mappedConnections = connections?.map((connection) => (
@@ -61,19 +109,35 @@ export default function Dashboard(){
     </section>
   ))
 
+  if (status === 'loading' || loading) {
+    return (
+      <div className='min-w-screen min-h-screen bg-blue-50 flex items-center justify-center'>
+        <div className='text-black text-2xl'>Loading...</div>
+      </div>
+    )
+  }
+
   return(
     <div className='min-w-screen min-h-screen bg-blue-50 flex flex-col'>
-
       {session ? (
         <div className='text-black flex flex-col items-center justify-center h-screen w-screen'>
-
-          {connections.length > 0 ? 
+          {error ? (
+            <div className='text-red-600 text-xl mb-4 items-center'>
+              {error}
+              <button 
+                onClick={() => window.location.reload()} 
+                className='block mt-2 px-4 py-2 bg-blue-500 text-white rounded'
+              >
+                Retry
+              </button>
+            </div>
+          ) : connections.length > 0 ? 
             (
-              <div className='flex flex-col w-3/4 h-full items-center overflow-y-auto'>
+              <div className='flex flex-col w-3/4 h-full items-center overflow-y-auto mt-30'>
                 {mappedConnections}
               </div>
             ) : (
-              <div className='text-black text-5xl' onClick={() => router.push('/dashboard/profile/connections')}>
+              <div className='text-black text-5xl cursor-pointer' onClick={() => router.push('/dashboard/profile/connections')}>
                 Connect your accounts to get started!
               </div>
             )
