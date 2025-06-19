@@ -122,7 +122,7 @@ export default function Dashboard(){
       {session ? (
         <div className='text-black flex flex-col items-center justify-center h-screen w-screen'>
           {error ? (
-            <div className='text-red-600 text-xl mb-4 items-center'>
+            <div className='text-red-600 text-xl mb-4 flex flex-col items-center'>
               {error}
               <button 
                 onClick={() => window.location.reload()} 

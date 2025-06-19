@@ -23,7 +23,7 @@ export default function Profile(){
   useEffect(() => {
     if(typeof window === 'undefined') return
 
-      setCookieUser(getUserFromCookie())
+    setCookieUser(getUserFromCookie())
   }, [])
 
   if(!session){
