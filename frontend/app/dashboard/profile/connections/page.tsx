@@ -20,15 +20,20 @@ export default function Connections(){
     { name: 'Facebook', icon: <FaFacebook />, provider: 'facebook' }
   ]
 
+  const availableProviders = [
+    'twitter',
+    'instagram'
+  ]
+
   const handleConnection = async (provider: string, platformName: string) => {
-    try {
-      const platformParam = provider === 'twitter' ? 'twitter' : platformName.toLowerCase()
+    try{
+      const platformParam = platformName.toLowerCase()
       sessionStorage.setItem('pendingConnection', platformParam)
       
       await signIn(provider, { redirect: true, callbackUrl: `/dashboard/profile/connections/link?platform=${provider}` })
       
     }
-    catch (error) {
+    catch(error){
       console.error('SignIn error:', error)
       sessionStorage.removeItem('pendingConnection')
     }
@@ -39,11 +44,11 @@ export default function Connections(){
       className='text-black hover:bg-gray-200 rounded-lg shadow-md px-4 py-4 flex flex-col items-center bg-white min-h-1/4 min-w-1/4' 
       key={connection.name}
       onClick={() => handleConnection(connection.provider, connection.name)}
-      disabled={connection.provider !== 'twitter'} 
+      disabled={!availableProviders.includes(connection.provider)} 
     >
       {connection.name}
       {connection.icon}
-      {connection.provider !== 'twitter' && (
+      {!availableProviders.includes(connection.provider) && (
         <span className="text-xs text-gray-500 mt-1">Coming Soon</span>
       )}
     </button>

@@ -2,6 +2,7 @@ import NextAuth from 'next-auth'
 import GoogleProvider from 'next-auth/providers/google'
 import CredentialsProvider from 'next-auth/providers/credentials'
 import TwitterProvider from 'next-auth/providers/twitter'
+import InstagramProvider from 'next-auth/providers/instagram'
 import { cookies } from 'next/headers'
 
 const handler = NextAuth({
@@ -47,13 +48,22 @@ const handler = NextAuth({
         return null 
       },
     }),
+    InstagramProvider({
+      clientId: process.env.META_APP_ID!,
+      clientSecret: process.env.META_APP_SECRET!,
+      authorization: {
+        params: {
+          scope: 'user_profile,user_media'
+        }
+      }
+    }),
   ],
   pages: {
     signIn: '/login',
   },
   callbacks: {
     async signIn({ user, account }){
-      if(account && ['twitter', 'google', 'credentials'].includes(account.provider)){
+      if(account && ['twitter', 'google', 'credentials', 'instagram'].includes(account.provider)){
         return true 
       }
       return false 
@@ -189,6 +199,78 @@ const handler = NextAuth({
           }
           catch(error){
             console.error('Error linking twitter account: ', error)
+            token.linked = false
+            token.linkingError = true
+          }
+        }
+        if(account.provider === 'instagram'){
+          try{
+            token.linked = false
+            token.linkingError = false
+
+            const cookieStore = await cookies()
+            const existingUserInfo = cookieStore.get('user-info')
+            const existingDjangoAccessToken = cookieStore.get('django-access-token')
+            const existingDjangoRefreshToken = cookieStore.get('django-refresh-token')
+
+            if(existingUserInfo && existingDjangoAccessToken && existingDjangoRefreshToken){
+              const response = await fetch('https://graph.instagram.com/access_token', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: new URLSearchParams({
+                  grant_type: 'ig_exchange_token', 
+                  client_secret: process.env.META_APP_SECRET,
+                  access_token: account.access_token!
+                })
+              })
+
+              if(response.ok){
+                const data = await response.json()
+
+                const finalAccessToken = data.access_token
+                const tokenExpiration =  new Date(Date.now() + data.expires_in * 1000).toISOString()
+
+                const linkResponse = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/socials/connections/`, {
+                  method: 'POST',
+                  headers: { 
+                    'Content-Type': 'application/json' ,
+                    'Authorization': `Bearer ${existingDjangoAccessToken.value}`
+                  },
+                  body: JSON.stringify({
+                    platform: account.provider,
+                    external_user_id: account.providerAccountId,
+                    email: user.email,
+                    name: user.name || user.username,
+                    username: user.username || '',
+                    profile_url: user.username ? `https://instagram.com/${user.username}` : '',
+                    avatar_url: '',
+                    access_token: finalAccessToken,
+                    refresh_token: '',  
+                    token_expiration: tokenExpiration,
+                    account_type: user.account_type,
+                    media_count: user.media_count,
+                  }),
+                }) 
+
+                if(response.ok){
+                  console.log('instagram account linked')
+                  token.linked = true
+                  token.linkingError = false
+                }
+                else{
+                  const errorData = await response.json()
+                  console.error('Error in instagram linking response:', errorData)
+                  token.linked = false
+                  token.linkingError = true
+                }
+              }
+            }
+            else{
+              console.error('Cookies missing')
+            }
+          }
+          catch(error){
+            console.error('Error linking instagram account: ', error)
             token.linked = false
             token.linkingError = true
           }
