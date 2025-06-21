@@ -22,7 +22,8 @@ export default function Connections(){
 
   const availableProviders = [
     'twitter',
-    'instagram'
+    'instagram',
+    'facebook'
   ]
 
   const handleConnection = async (provider: string, platformName: string) => {
