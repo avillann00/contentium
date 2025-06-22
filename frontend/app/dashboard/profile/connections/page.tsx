@@ -13,7 +13,7 @@ export default function Connections(){
   const { data: session, status } = useSession()
   const router = useRouter()
   const connections = [
-    { name: 'Youtube', icon: <FaYoutube />, provider: 'google' },
+    { name: 'Youtube', icon: <FaYoutube />, provider: 'youtube' },
     { name: 'TikTok', icon: <SiTiktok />, provider: 'tiktok' },
     { name: 'X', icon: <SiX />, provider: 'twitter' },
     { name: 'Instagram', icon: <FaInstagram />, provider: 'instagram' },
@@ -23,7 +23,8 @@ export default function Connections(){
   const availableProviders = [
     'twitter',
     'instagram',
-    'facebook'
+    'facebook',
+    'youtube',
   ]
 
   const handleConnection = async (provider: string, platformName: string) => {

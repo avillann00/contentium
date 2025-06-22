@@ -67,13 +67,32 @@ const handler = NextAuth({
         }
       }
     }),
+    GoogleProvider({
+      id: 'youtube', 
+      name: 'YouTube',
+      clientId: process.env.YOUTUBE_CLIENT_ID!,
+      clientSecret: process.env.YOUTUBE_CLIENT_SECRET!,
+      authorization: {
+        params: {
+          scope: [
+            'openid',
+            'email',
+            'profile',
+            'https://www.googleapis.com/auth/youtube.readonly',
+            'https://www.googleapis.com/auth/youtube.force-ssl',
+            'https://www.googleapis.com/auth/yt-analytics.readonly',
+            'https://www.googleapis.com/auth/yt-analytics-monetary.readonly'
+          ].join(' ')
+        }
+      }
+    }),
   ],
   pages: {
     signIn: '/login',
   },
   callbacks: {
     async signIn({ user, account }){
-      if(account && ['twitter', 'google', 'credentials', 'instagram', 'facebook'].includes(account.provider)){
+      if(account && ['twitter', 'google', 'credentials', 'instagram', 'facebook', 'youtube'].includes(account.provider)){
         return true 
       }
       return false 
@@ -354,6 +373,59 @@ const handler = NextAuth({
           }
           catch(error){
             console.error('Error linking instagram account: ', error)
+            token.linked = false
+            token.linkingError = true
+          }
+        }
+        if(account.provider === 'youtube'){
+          try{
+            token.linked = false
+            token.linkingError = false
+
+            const cookieStore = await cookies()
+            const existingUserInfo = cookieStore.get('user-info')
+            const existingDjangoAccessToken = cookieStore.get('django-access-token')
+            const existingDjangoRefreshToken = cookieStore.get('django-refresh-token')
+
+            if(existingUserInfo && existingDjangoAccessToken && existingDjangoRefreshToken){
+              const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/socials/connections/`, {
+                method: 'POST',
+                headers: { 
+                  'Content-Type': 'application/json',
+                  'Authorization': `Bearer ${existingDjangoAccessToken.value}`
+                },
+                body: JSON.stringify({
+                  platform: 'youtube',
+                  external_user_id: account.providerAccountId,
+                  email: user.email,
+                  name: user.name,
+                  username: user.email, 
+                  profile_url: `https://www.youtube.com/channel/${account.providerAccountId}`,
+                  avatar_url: user.image || '',
+                  access_token: account.access_token,
+                  refresh_token: account.refresh_token,
+                  token_expiration: new Date(Date.now() + 3600 * 1000).toISOString(), 
+                }),
+              })
+
+              if(response.ok){
+                console.log('YouTube account linked')
+                token.linked = true
+                token.linkingError = false
+              }
+              else{
+                const errorData = await response.json()
+                console.error('Error in YouTube linking response:', errorData)
+                token.linked = false
+                token.linkingError = true
+              }
+            }
+            else{
+              console.error('Cookies missing')
+            }
+          }
+          catch(error){
+            console.error('Error linking YouTube account:', error)
             token.linked = false
             token.linkingError = true
           }
