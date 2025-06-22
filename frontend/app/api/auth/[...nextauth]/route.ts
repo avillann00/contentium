@@ -86,6 +86,80 @@ const handler = NextAuth({
         }
       }
     }),
+    {
+      id: 'tiktok',
+      name: 'TikTok',
+      type: 'oauth',
+      version: '2.0',
+      authorization: {
+        url: 'https://www.tiktok.com/v2/auth/authorize/',
+        params: {
+          client_key: process.env.TIKTOK_CLIENT_KEY,
+          scope: 'user.info.basic,user.info.profile,user.info.stats,video.list,video.insights',
+          response_type: 'code',
+          redirect_uri: `${process.env.NEXTAUTH_URL}/api/auth/callback/tiktok`
+        }
+      },
+      token: {
+        url: 'https://open.tiktokapis.com/v2/oauth/token/',
+        async request({ client, params, checks, provider }){
+          const response = await fetch(provider.token.url, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/x-www-form-urlencoded',
+              'Cache-Control': 'no-cache'
+            },
+            body: new URLSearchParams({
+              client_key: process.env.TIKTOK_CLIENT_KEY,
+              client_secret: process.env.TIKTOK_CLIENT_SECRET,
+              code: params.code,
+              grant_type: 'authorization_code',
+              redirect_uri: `${process.env.NEXTAUTH_URL}/api/auth/callback/tiktok`
+            })
+          })
+          
+          const data = await response.json()
+          return{
+            tokens: {
+              access_token: data.access_token,
+              refresh_token: data.refresh_token,
+              expires_at: Date.now() + (data.expires_in * 1000)
+            }
+          }
+        }
+      },
+      userinfo: {
+        url: 'https://open.tiktokapis.com/v2/user/info/',
+        async request({ tokens, provider }) {
+          const response = await fetch(provider.userinfo.url + '?fields=open_id,union_id,avatar_url,avatar_url_100,avatar_url_200,display_name,bio_description,profile_deep_link,is_verified,follower_count,following_count,likes_count,video_count', {
+            headers: {
+              'Authorization': `Bearer ${tokens.access_token}`
+            }
+          })
+          
+          const data = await response.json()
+          return data.data?.user || data.data
+        }
+      },
+      profile(profile){
+        return{
+          id: profile.open_id,
+          name: profile.display_name,
+          email: null, 
+          image: profile.avatar_url_200 || profile.avatar_url_100 || profile.avatar_url,
+          username: profile.display_name,
+          follower_count: profile.follower_count,
+          following_count: profile.following_count,
+          likes_count: profile.likes_count,
+          video_count: profile.video_count,
+          is_verified: profile.is_verified,
+          bio: profile.bio_description,
+          profile_url: profile.profile_deep_link
+        }
+      },
+      clientId: process.env.TIKTOK_CLIENT_KEY,
+      clientSecret: process.env.TIKTOK_CLIENT_SECRET,
+    }
   ],
   pages: {
     signIn: '/login',
@@ -199,8 +273,6 @@ const handler = NextAuth({
                 body: JSON.stringify({
                   platform: account.provider,
                   external_user_id: account.providerAccountId,
-                  email: user.email,
-                  name: user.name,
                   username: account.username || account.profile?.username || '',
                   profile_url: account.username ? `https://twitter.com/${account.username}` : '',
                   avatar_url: account.profile?.profile_image_url || '',
@@ -268,16 +340,12 @@ const handler = NextAuth({
                   body: JSON.stringify({
                     platform: account.provider,
                     external_user_id: account.providerAccountId,
-                    email: user.email,
-                    name: user.name || user.username,
                     username: user.username || '',
                     profile_url: user.username ? `https://instagram.com/${user.username}` : '',
                     avatar_url: '',
                     access_token: finalAccessToken,
                     refresh_token: '',  
                     token_expiration: tokenExpiration,
-                    account_type: user.account_type,
-                    media_count: user.media_count,
                   }),
                 }) 
 
@@ -341,16 +409,12 @@ const handler = NextAuth({
                   body: JSON.stringify({
                     platform: account.provider,
                     external_user_id: account.providerAccountId,
-                    email: user.email,
-                    name: user.name || user.username,
                     username: user.username || '',
                     profile_url: user.username ? `https://instagram.com/${user.username}` : '',
                     avatar_url: '',
                     access_token: finalAccessToken,
                     refresh_token: '',  
                     token_expiration: tokenExpiration,
-                    account_type: user.account_type,
-                    media_count: user.media_count,
                   }),
                 }) 
 
@@ -397,8 +461,6 @@ const handler = NextAuth({
                 body: JSON.stringify({
                   platform: 'youtube',
                   external_user_id: account.providerAccountId,
-                  email: user.email,
-                  name: user.name,
                   username: user.email, 
                   profile_url: `https://www.youtube.com/channel/${account.providerAccountId}`,
                   avatar_url: user.image || '',
@@ -430,7 +492,54 @@ const handler = NextAuth({
             token.linkingError = true
           }
         }
+        if(account.provider === 'tiktok'){
+          try{
+            token.linked = false
+            token.linkingError = false
 
+            const cookieStore = await cookies()
+            const existingUserInfo = cookieStore.get('user-info')
+            const existingDjangoAccessToken = cookieStore.get('django-access-token')
+            const existingDjangoRefreshToken = cookieStore.get('django-refresh-token')
+
+            if(existingUserInfo && existingDjangoAccessToken && existingDjangoRefreshToken){
+              const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/socials/connections/`, {
+                method: 'POST',
+                headers: { 
+                  'Content-Type': 'application/json',
+                  'Authorization': `Bearer ${existingDjangoAccessToken.value}`
+                },
+                body: JSON.stringify({
+                  platform: 'tiktok',
+                  external_user_id: account.providerAccountId,
+                  username: user.username || user.name,
+                  profile_url: user.profile_url || '',
+                  avatar_url: user.image || '',
+                  access_token: account.access_token,
+                  refresh_token: account.refresh_token,
+                  token_expiration: new Date(account.expires_at).toISOString(),
+                }),
+              })
+
+              if(response.ok){
+                console.log('TikTok account linked')
+                token.linked = true
+                token.linkingError = false
+              } else {
+                const errorData = await response.json()
+                console.error('Error in TikTok linking response:', errorData)
+                token.linked = false
+                token.linkingError = true
+              }
+            } else {
+              console.error('Cookies missing')
+            }
+          } catch(error){
+            console.error('Error linking TikTok account:', error)
+            token.linked = false
+            token.linkingError = true
+          }
+        }
         if(djangoAccessToken || djangoRefreshToken || userInfo){
           try{
             const cookieStore = await cookies()

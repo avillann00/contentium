@@ -25,6 +25,7 @@ export default function Connections(){
     'instagram',
     'facebook',
     'youtube',
+    'tiktok'
   ]
 
   const handleConnection = async (provider: string, platformName: string) => {
