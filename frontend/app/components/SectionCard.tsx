@@ -7,8 +7,6 @@ type Connection = {
   username: string,
   profile_url: string,
   avatar_url: string,
-  access_token: string,
-  refresh_token: string,
   token_expiration: string,
   created_at: string,
   updated_at: string,

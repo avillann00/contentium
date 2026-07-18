@@ -13,8 +13,6 @@ type Connection = {
   username: string,
   profile_url: string,
   avatar_url: string,
-  access_token: string,
-  refresh_token: string,
   token_expiration: string,
   created_at: string,
   updated_at: string,
@@ -37,7 +35,7 @@ export default function Dashboard(){
       console.log('Access Token:', session?.accessToken);
 
       try{
-        const response = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/socials/connections`, {
+        const response = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/socials/connections/`, {
           headers: {
             Authorization: `Bearer ${session.accessToken}`
           }

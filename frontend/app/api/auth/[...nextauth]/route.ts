@@ -28,11 +28,7 @@ const handler = NextAuth({
         const data = await res.json();
 
         if (res.ok && data) {
-          return {
-            ...data.user,
-            accessToken: data.access,
-            refreshToken: data.refresh,
-          };
+          return data.user;
         }
 
         return null
