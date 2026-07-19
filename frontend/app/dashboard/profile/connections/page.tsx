@@ -46,8 +46,24 @@ export default function Connections(){
     }
   }
 
+  const handleYouTubeConnect = async () => {
+    if (!session?.accessToken) return
+
+    try {
+      const { data } = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/socials/connect/youtube/initiate/`, {
+        headers: {
+          Authorization: `Bearer ${session.accessToken}`
+        }
+      })
+      window.location.href = data.authorize_url
+    } catch (error) {
+      console.error('Error initiating YouTube connection: ', error)
+      setMessage({ type: 'error', text: 'Unable to start YouTube connection. Please try again.' })
+    }
+  }
+
   const connections = [
-    { name: 'Youtube', icon: <FaYoutube /> },
+    { name: 'Youtube', icon: <FaYoutube />, onClick: handleYouTubeConnect },
     { name: 'TikTok', icon: <SiTiktok />, onClick: handleTikTokConnect },
     { name: 'X', icon: <SiX /> },
     { name: 'Instagram', icon: <FaInstagram /> },
