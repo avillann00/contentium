@@ -21,3 +21,14 @@ class ConnectionOut(BaseModel):
 
 class TikTokInitiateOut(BaseModel):
     authorize_url: str
+
+
+class YouTubeInitiateOut(BaseModel):
+    authorize_url: str
+
+
+class ConnectionStatsOut(BaseModel):
+    supported: bool
+    display_name: str | None = None
+    avatar_url: str | None = None
+    stats: dict[str, int | None] | None = None

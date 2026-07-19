@@ -26,6 +26,12 @@ class Settings(BaseSettings):
     tiktok_client_secret: str = ""
     tiktok_redirect_uri: str = ""
 
+    # Same Google OAuth client NextAuth uses for login (frontend/.env.local),
+    # reused here for the YouTube-connect flow with an additional scope.
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    youtube_redirect_uri: str = ""
+
     @property
     def allowed_hosts_list(self) -> list[str]:
         return [h.strip() for h in self.allowed_hosts.split(",") if h.strip()]
