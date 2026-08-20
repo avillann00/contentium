@@ -1,55 +1,45 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
+import SiteNav from './components/SiteNav'
 
 export default function Home(){
-  const router = useRouter() 
+  const router = useRouter()
 
   return(
-    <div className='w-screen min-h-screen bg-blue-50 flex flex-col items-center pt-20'>
-      <nav className='h-16 px-4 fixed top-0 z-50 w-full shadow-md rounded-lg flex flex-row justify-between bg-purple-100 items-center'>
-        <image className='w-1/3' />
-        <h1 className='w-1/3 text-black text-center text-2xl' onClick={() => router.push('/')}>Contentium</h1>
-        <div className='w-1/3'>
-          <button 
-            className='text-black rounded-lg shadow-md border border-black p-2 bg-yellow-100' 
-            onClick={() => router.push('/login')}
-          >
-            Login
-          </button>
-        </div>
-      </nav>
+    <div className='w-screen min-h-screen bg-paper flex flex-col items-center pt-28 px-4 pb-10'>
+      <SiteNav />
 
-      <section className='bg-white p-10 rounded-lg shadow-md max-w-4xl mx-auto text-black text-center'>
-        <h1 className='text-3xl'>About</h1>
-        <p className='mt-5'>
-          This app aims to enable contect creators.
+      <section className='bg-paper-raised border border-line p-10 rounded-lg max-w-4xl mx-auto text-ink'>
+        <h1 className='font-display text-3xl mb-5'>About</h1>
+        <p>
+          This app aims to enable content creators.
           It allows you to connect all of your social media accounts so that you can manage them all in one place.
         </p>
         <p className='mt-5'>
           We plan to use machine learning and artificial intelligence in order to help content creators maximize your growth.
           We will also include features to see how well you are doing with advanced graphs and statistics.
         </p>
-        <p className='mt-5'>
-          This app is uses Next.js for the front end which is deployed using Vercel.
-          It uses Django for the backend which is deployed using Heroku.
-          For the database, it uses PostgreSQL which is hosted using Supabase.
+        <p className='mt-5 text-ink-soft text-sm'>
+          This app uses Next.js for the front end, deployed on Vercel.
+          The backend is built with FastAPI, deployed on Heroku.
+          The database is PostgreSQL, hosted on Supabase.
         </p>
       </section>
 
-      <section 
-        className='bg-white p-8 rounded-lg shadow-md max-w-4xl mx-auto text-black mt-10 hover:bg-green-200'
+      <button
+        className='bg-paper-raised border border-line p-6 rounded-lg max-w-4xl w-full mx-auto text-ink mt-6 text-left hover:border-signal transition-colors'
         onClick={() => router.push('/pricing')}
       >
         View pricing
-      </section>
+      </button>
 
-      <section 
-        className='bg-white p-8 rounded-lg shadow-md max-w-4xl mx-auto text-black mt-10 hover:bg-green-200'
+      <button
+        className='bg-paper-raised border border-line p-6 rounded-lg max-w-4xl w-full mx-auto text-ink mt-6 text-left hover:border-signal transition-colors'
         onClick={() => router.push('/contact')}
       >
         Contact
-      </section>
+      </button>
     </div>
   )
 }

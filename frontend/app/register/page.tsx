@@ -41,7 +41,7 @@ export default function Register() {
 
       alert('Registration successful.')
       router.push('/login')
-    } 
+    }
     catch(error){
       alert('Registration error.')
       console.error('Error registering user: ', error)
@@ -49,16 +49,16 @@ export default function Register() {
   }
 
   return(
-    <div className='w-screen h-screen bg-blue-50 p-10 flex flex-col items-center gap-4'>
-      <h1 className='mx-auto text-black text-3xl'>Register with your information then login.</h1>
+    <div className='w-screen min-h-screen bg-paper p-10 flex flex-col items-center gap-4'>
+      <h1 className='mx-auto font-display text-2xl text-ink text-center'>Register with your information then login.</h1>
 
-      <form 
-        className='mx-auto border border-black max-w-3xl text-black flex flex-col rounded-lg shadow-md gap-4 bg-white p-10'
+      <form
+        className='mx-auto border border-line max-w-md w-full text-ink flex flex-col rounded-lg gap-3 bg-paper-raised p-8'
         onSubmit={handleSubmit}
       >
         <input
           type='text'
-          className='text-center'
+          className='text-center border border-line rounded-md py-2 text-sm bg-paper'
           placeholder='username'
           value={username}
           onChange={e => setUsername(e.target.value)}
@@ -66,7 +66,7 @@ export default function Register() {
         />
         <input
           type='email'
-          className='text-center'
+          className='text-center border border-line rounded-md py-2 text-sm bg-paper'
           placeholder='email'
           value={email}
           onChange={e => setEmail(e.target.value)}
@@ -74,7 +74,7 @@ export default function Register() {
         />
         <input
           type='text'
-          className='text-center'
+          className='text-center border border-line rounded-md py-2 text-sm bg-paper'
           placeholder='first name'
           value={firstName}
           onChange={e => setFirstName(e.target.value)}
@@ -82,7 +82,7 @@ export default function Register() {
         />
         <input
           type='text'
-          className='text-center'
+          className='text-center border border-line rounded-md py-2 text-sm bg-paper'
           placeholder='last name'
           value={lastName}
           onChange={e => setLastName(e.target.value)}
@@ -90,22 +90,22 @@ export default function Register() {
         />
         <input
           type='password'
-          className='text-center'
+          className='text-center border border-line rounded-md py-2 text-sm bg-paper'
           placeholder='password'
           value={password}
           onChange={e => setPassword(e.target.value)}
           required
-        /> 
+        />
         <input
           type='password'
-          className='text-center'
+          className='text-center border border-line rounded-md py-2 text-sm bg-paper'
           placeholder='confirm password'
           value={passwordConfirm}
           onChange={e => setPasswordConfirm(e.target.value)}
           required
         />
 
-        <label className="flex items-center text-sm gap-2">
+        <label className="flex items-center text-sm text-ink-soft gap-2">
           <input
             type="checkbox"
             checked={agreedToPrivacy}
@@ -114,13 +114,13 @@ export default function Register() {
           />
           <span>
             I agree to the{' '}
-            <a href="/privacy" target="_blank" className="underline text-blue-600 hover:text-blue-800">
+            <a href="/privacy" target="_blank" className="underline text-signal">
               Privacy Policy
             </a>.
           </span>
         </label>
 
-        <label className="flex items-center text-sm gap-2">
+        <label className="flex items-center text-sm text-ink-soft gap-2">
           <input
             type="checkbox"
             checked={agreedToTerms}
@@ -129,19 +129,18 @@ export default function Register() {
           />
           <span>
             I agree to the{' '}
-            <a href="/terms" target="_blank" className="underline text-blue-600 hover:text-blue-800">
+            <a href="/terms" target="_blank" className="underline text-signal">
               Terms of Service
             </a>.
           </span>
         </label>
 
-        <button className='px-2 py-2 rounded-lg hover:bg-green-200' type='submit'>Register</button>
+        <button className='rounded-md py-2 bg-signal text-signal-ink font-semibold text-sm' type='submit'>Register</button>
       </form>
 
-      <button className='mx-auto text-black hover:text-blue-700' onClick={() => router.push('/login')}>
+      <button className='mx-auto text-sm text-ink-soft hover:text-signal' onClick={() => router.push('/login')}>
         Have an account?
       </button>
     </div>
   )
 }
-

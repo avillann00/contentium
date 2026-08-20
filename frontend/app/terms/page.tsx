@@ -1,13 +1,12 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
+import SiteNav from '../components/SiteNav'
 
 export default function Terms(){
-  const router = useRouter()
-
   return(
-    <div className='w-screen min-h-screen bg-blue-50 flex flex-col'>
-      <div className='bg-white text-black text-center gap-8 px-4 py-4'>
+    <div className='w-screen min-h-screen bg-paper flex flex-col pt-16'>
+      <SiteNav />
+      <div className='bg-paper-raised text-ink text-center gap-8 px-4 py-4'>
         <h1>Terms of Service</h1>
         <p>Last updated: May 23, 2025</p>
 
@@ -91,12 +90,6 @@ export default function Terms(){
         <p>
           If you have any questions about these Terms, you can contact us at: support@contentium.app
         </p>
-        <button 
-          className='bg-green-100 hover:bg-green-300 py-4 px-4 rounded-lg shadow-md w-1/4'
-          onClick={() => router.push('/')}
-        >
-          Go home
-        </button>
       </div>
     </div>
   )

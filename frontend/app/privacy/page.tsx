@@ -1,13 +1,12 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
+import SiteNav from '../components/SiteNav'
 
 export default function Privacy(){
-  const router = useRouter() 
-
   return(
-    <div className='w-screen min-h-screen bg-blue-50 flex flex-col'>
-      <div className='bg-white text-black text-center gap-8 px-4 py-4'>
+    <div className='w-screen min-h-screen bg-paper flex flex-col pt-16'>
+      <SiteNav />
+      <div className='bg-paper-raised text-ink text-center gap-8 px-4 py-4'>
         <h1>Privacy Policy</h1>
         <p>Last updated: May 23, 2025</p>
         <p>This Privacy Policy describes Our policies and procedures on the collection, use and disclosure of Your information when You use the Service and tells You about Your privacy rights and how the law protects You.</p>
@@ -206,12 +205,6 @@ export default function Privacy(){
         <p>By phone number: 813.847.7312</p>
         </li>
         </ul>
-        <button 
-          onClick={() => router.push('/')}
-          className='bg-green-100 hover:bg-green-300 py-4 px-4 rounded-lg shadow-md w-1/4'
-        >
-          Go home
-        </button>
       </div>
     </div>
   )

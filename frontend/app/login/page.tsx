@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { FaGoogle } from 'react-icons/fa'
 import { signIn } from 'next-auth/react'
@@ -12,7 +12,7 @@ export default function Login(){
   const router = useRouter()
 
   const handleGoogleLogin = async () => {
-    const response = await signIn('google',{ callbackUrl: '/dashboard' })
+    await signIn('google', { callbackUrl: '/dashboard' })
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -25,7 +25,6 @@ export default function Login(){
     })
 
     if(response?.ok){
-      alert('Login success.')
       router.push('/dashboard')
     }
     else{
@@ -34,40 +33,40 @@ export default function Login(){
   }
 
   return (
-    <div className='bg-blue-50 h-screen w-screen p-10'>
-      
-      <div className='text-black text-center mx-auto'>
-        <h1 className='text-2xl'>Welcome</h1>
-        <h3 className='text-xl'>Login with your credentials or with Google.</h3>
+    <div className='bg-paper min-h-screen w-screen p-10'>
+
+      <div className='text-ink text-center mx-auto'>
+        <h1 className='font-display text-2xl'>Welcome</h1>
+        <h3 className='text-ink-soft text-sm mt-1'>Login with your credentials or with Google.</h3>
       </div>
 
-      <div className='flex flex-col items-center text-black max-w-3xl mx-auto p-10 gap-4'>
-        <form className='flex flex-col bg-white p-4 border border-lg  rounded-lg shadow-md gap-4' onSubmit={handleSubmit}>
+      <div className='flex flex-col items-center text-ink max-w-md mx-auto p-10 gap-4'>
+        <form className='w-full flex flex-col bg-paper-raised p-6 border border-line rounded-lg gap-3' onSubmit={handleSubmit}>
           <input
             type='text'
             placeholder='username'
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            className='text-center'
+            className='text-center border border-line rounded-md py-2 text-sm bg-paper'
           />
           <input
             type='password'
             placeholder='password'
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className='text-center'
+            className='text-center border border-line rounded-md py-2 text-sm bg-paper'
           />
-          <button type='submit' className='px-2 py-2 rounded-lg hover:bg-green-200'>Login</button>
+          <button type='submit' className='rounded-md py-2 bg-signal text-signal-ink font-semibold text-sm'>Login</button>
         </form>
 
-        <button 
-          className='flex mx-auto border border-lg rounded-lg p-10 shadow-md bg-red-300 hover:bg-red-500' 
+        <button
+          className='flex mx-auto border border-line rounded-md px-6 py-3 bg-paper-raised hover:border-signal transition-colors'
           onClick={handleGoogleLogin}
         >
           <FaGoogle />
         </button>
 
-        <button className='hover:text-blue-700' onClick={() => router.push('/register')}>Need an account?</button>
+        <button className='text-sm text-ink-soft hover:text-signal' onClick={() => router.push('/register')}>Need an account?</button>
       </div>
     </div>
   )
