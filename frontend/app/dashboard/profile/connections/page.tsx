@@ -62,9 +62,11 @@ export default function Connections(){
     }
   }
 
+  // TikTok is fully wired up (see handleTikTokConnect) but disabled for now — this
+  // proof-of-concept phase is YouTube-only. Re-enable by adding onClick back below.
   const connections = [
     { name: 'Youtube', icon: <FaYoutube />, onClick: handleYouTubeConnect },
-    { name: 'TikTok', icon: <SiTiktok />, onClick: handleTikTokConnect },
+    { name: 'TikTok', icon: <SiTiktok /> },
     { name: 'X', icon: <SiX /> },
     { name: 'Instagram', icon: <FaInstagram /> },
     { name: 'Facebook', icon: <FaFacebook /> }

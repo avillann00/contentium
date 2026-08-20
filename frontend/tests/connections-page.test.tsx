@@ -43,49 +43,13 @@ describe('Connections page', () => {
     expect(screen.getByText('Facebook')).toBeInTheDocument()
   })
 
-  it('only enables the TikTok and Youtube buttons — the rest are not built yet', () => {
+  it('only enables the Youtube button — TikTok and the rest are disabled for this proof of concept', () => {
     render(<Connections />)
-    expect(screen.getByText('TikTok').closest('button')).toBeEnabled()
     expect(screen.getByText('Youtube').closest('button')).toBeEnabled()
+    expect(screen.getByText('TikTok').closest('button')).toBeDisabled()
     expect(screen.getByText('X').closest('button')).toBeDisabled()
     expect(screen.getByText('Instagram').closest('button')).toBeDisabled()
     expect(screen.getByText('Facebook').closest('button')).toBeDisabled()
-  })
-
-  it('clicking TikTok calls the initiate endpoint with the bearer token and redirects to the authorize URL', async () => {
-    vi.mocked(axios.get).mockResolvedValueOnce({
-      data: { authorize_url: 'https://www.tiktok.com/v2/auth/authorize/?state=abc' },
-    })
-
-    const user = userEvent.setup()
-    render(<Connections />)
-    await user.click(screen.getByText('TikTok').closest('button')!)
-
-    await waitFor(() => {
-      expect(axios.get).toHaveBeenCalledWith(
-        'http://localhost:8000/socials/connect/tiktok/initiate/',
-        { headers: { Authorization: 'Bearer test-access-token' } },
-      )
-    })
-    expect(window.location.href).toBe('https://www.tiktok.com/v2/auth/authorize/?state=abc')
-  })
-
-  it('shows an error message if the initiate call fails, without navigating away', async () => {
-    vi.mocked(axios.get).mockRejectedValueOnce(new Error('network error'))
-
-    const user = userEvent.setup()
-    render(<Connections />)
-    await user.click(screen.getByText('TikTok').closest('button')!)
-
-    expect(screen.getByText(/unable to start tiktok connection/i)).toBeInTheDocument()
-    expect(window.location.href).toBe('')
-  })
-
-  it('shows a success message when redirected back with ?connected=tiktok', () => {
-    mockSearchParams = new URLSearchParams('connected=tiktok')
-    render(<Connections />)
-    expect(screen.getByText(/tiktok connected successfully/i)).toBeInTheDocument()
-    expect(mockReplace).toHaveBeenCalledWith('/dashboard/profile/connections')
   })
 
   it('shows an error message when redirected back with ?error=...', () => {
