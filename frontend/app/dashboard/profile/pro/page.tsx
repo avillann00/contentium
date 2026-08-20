@@ -55,21 +55,21 @@ export default function Pro(){
   }
 
   return(
-    <div className='w-screen h-screen bg-blue-50 flex flex-col justify-center items-center'>
+    <div className='px-8 py-8'>
       {session ? (
         <>
-          <h1 className='text-black text-center text-3xl mb-10'>Pro</h1>
-          <div className='flex flex-col text-black items-center'>
+          <h1 className='font-display text-2xl text-ink mb-6'>Pro</h1>
+          <div className='flex flex-col text-ink max-w-md'>
             {isPro ? (
               <h1>You are already a pro!</h1>
             ) : (
-              <div className='flex flex-col items-center'>
-                <div className='text-black text-xl text-center'>
+              <div className='flex flex-col items-start gap-4'>
+                <div className='text-sm text-ink-soft'>
                   With the pro tier you will have access to advanced features such as AI and Machine Learning integration.
                 </div>
                 <button
                   onClick={handleSubmit}
-                  className='border border-black rounded-lg shadow-md px-4 py-2 bg-white hover:bg-green-300 transition'
+                  className='border border-signal rounded-md px-4 py-2 bg-signal text-signal-ink font-semibold text-sm'
                 >
                   Become a pro for $4.99/mo!
                 </button>
@@ -80,7 +80,7 @@ export default function Pro(){
       ) : (
         <button
           onClick={() => router.push('/login')}
-          className='py-4 px-4 rounded-lg shadow-md bg-red-200'
+          className='py-2 px-4 rounded-md bg-paper-raised border border-line text-ink text-sm font-semibold'
         >
           Sign in
         </button>

@@ -2,8 +2,8 @@
 
 export default function Settings(){
   return(
-    <div className='w-screen h-screen bg-blue-50'>
-      <h1 className='text-black text-center text-3xl mt-15'>Settings</h1>
+    <div className='px-8 py-8'>
+      <h1 className='font-display text-2xl text-ink'>Settings</h1>
     </div>
   )
 }

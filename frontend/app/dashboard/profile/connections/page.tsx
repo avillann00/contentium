@@ -74,28 +74,32 @@ export default function Connections(){
 
   const mappedConnections = connections.map((connection) => (
     <button
-      className={`text-black border border-black rounded-lg shadow-md px-4 py-4 flex flex-col items-center bg-white min-h-1/4 min-w-1/4 ${!connection.onClick ? 'opacity-40 cursor-not-allowed' : 'hover:bg-gray-100'}`}
+      className={`text-base font-semibold border rounded-md px-6 py-5 flex items-center gap-3 w-full max-w-sm transition-colors ${
+        connection.onClick
+          ? 'bg-signal border-signal text-signal-ink hover:bg-[#c9822f]'
+          : 'bg-paper-raised border-line text-ink opacity-40 cursor-not-allowed'
+      }`}
       key={connection.name}
       onClick={connection.onClick}
       disabled={!connection.onClick}
     >
+      <span className='text-xl'>{connection.icon}</span>
       {connection.name}
-      {connection.icon}
     </button>
   ))
 
   return(
-    <div className='w-screen h-screen bg-blue-50'>
-      <h1 className='text-black text-center text-3xl mt-15'>Connections</h1>
-      <div className='text-black text-center text-xl'>
+    <div className='px-8 py-8'>
+      <h1 className='font-display text-2xl text-ink mb-1.5'>Connections</h1>
+      <div className='text-sm text-ink-soft mb-7'>
         Sign in with the social media platform of your choosing to get started
       </div>
       {message && (
-        <div className={`text-center text-lg mt-4 ${message.type === 'success' ? 'text-green-600' : 'text-red-600'}`}>
+        <div className={`text-sm mb-6 ${message.type === 'success' ? 'text-live' : 'text-alert'}`}>
           {message.text}
         </div>
       )}
-      <div className='flex flex-col items-center gap-4 mt-10'>
+      <div className='flex flex-col items-start gap-3'>
         {mappedConnections}
       </div>
     </div>
