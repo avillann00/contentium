@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel, ConfigDict, EmailStr
 
 
@@ -23,6 +25,7 @@ class UserOut(BaseModel):
     first_name: str
     last_name: str
     is_pro: bool
+    created_at: datetime
 
 
 class LoginOut(BaseModel):

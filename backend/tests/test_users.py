@@ -54,3 +54,36 @@ async def test_password_is_hashed_not_plaintext(client, db_session):
     user = (await db_session.execute(select(User).where(User.username == "alice"))).scalar_one()
     assert user.hashed_password != "correct-horse"
     assert user.hashed_password.startswith("$2b$")
+
+
+async def test_me_returns_current_user_with_created_at(client, auth_header):
+    response = await client.get("/users/me/", headers=auth_header("me-check@example.com", "Me Check"))
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["email"] == "me-check@example.com"
+    assert body["username"] == "me-check"
+    assert "created_at" in body and body["created_at"]
+
+
+async def test_me_requires_auth(client):
+    response = await client.get("/users/me/")
+    assert response.status_code == 401
+
+
+async def test_me_works_for_google_style_login_with_no_local_password(client, db_session, auth_header):
+    """The whole point of GET /users/me/ over threading data through the NextAuth
+    JWT payload: it works identically whether the user signed in via Google
+    (no local password ever set) or credentials."""
+    from sqlalchemy import select
+
+    from app.models.user import User
+
+    await client.get("/socials/connections/", headers=auth_header("google-user@example.com", "Google User"))
+
+    user = (await db_session.execute(select(User).where(User.email == "google-user@example.com"))).scalar_one()
+    assert user.hashed_password is None
+
+    response = await client.get("/users/me/", headers=auth_header("google-user@example.com"))
+    assert response.status_code == 200
+    assert response.json()["email"] == "google-user@example.com"

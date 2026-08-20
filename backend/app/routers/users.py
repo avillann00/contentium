@@ -1,12 +1,21 @@
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import or_, select
 
-from app.deps import DbSession
+from app.deps import CurrentUser, DbSession
 from app.models.user import User
 from app.schemas.user import LoginIn, LoginOut, RegisterIn, UserOut
 from app.services.security import hash_password, verify_password
 
 router = APIRouter(prefix="/users", tags=["users"])
+
+
+@router.get("/me/", response_model=UserOut)
+async def me(current_user: CurrentUser):
+    """Reuses the NextAuth JWT bridge for identity, so this works uniformly for
+    both the Google and credentials login paths (unlike the NextAuth-signed JWT
+    payload itself, which is only ever populated from the credentials login
+    response)."""
+    return UserOut.model_validate(current_user)
 
 
 @router.post("/register/", status_code=status.HTTP_201_CREATED)
