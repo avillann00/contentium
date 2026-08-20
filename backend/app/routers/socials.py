@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, status
@@ -11,6 +12,8 @@ from app.schemas.social import ConnectionOut, ConnectionStatsOut, TikTokInitiate
 from app.services.security import create_state_token, decode_state_token
 from app.services.tiktok import TikTokOAuthService
 from app.services.youtube import YouTubeOAuthService
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/socials", tags=["socials"])
 settings = get_settings()
@@ -60,6 +63,7 @@ async def connection_stats(connection_id: int, current_user: CurrentUser, db: Db
         try:
             refreshed = await youtube_service.refresh_access_token(connection.refresh_token)
         except Exception:
+            logger.exception("Failed to refresh YouTube token for connection %s", connection.id)
             raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Failed to refresh YouTube token")
 
         connection.access_token = refreshed["access_token"]
@@ -72,6 +76,7 @@ async def connection_stats(connection_id: int, current_user: CurrentUser, db: Db
     try:
         info = await youtube_service.fetch_channel_info(connection.access_token)
     except Exception:
+        logger.exception("Failed to fetch YouTube stats for connection %s", connection.id)
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Failed to fetch YouTube stats")
 
     return ConnectionStatsOut(
@@ -119,6 +124,7 @@ async def tiktok_callback(db: DbSession, code: str | None = None, state: str | N
         if not external_user_id:
             raise ValueError("TikTok did not return an open_id")
     except Exception:
+        logger.exception("TikTok OAuth callback failed")
         return RedirectResponse(f"{connections_page}?error=tiktok_failed")
 
     token_expiration = (
@@ -180,6 +186,7 @@ async def youtube_callback(db: DbSession, code: str | None = None, state: str | 
         if not external_user_id:
             raise ValueError("YouTube did not return a channel id")
     except Exception:
+        logger.exception("YouTube OAuth callback failed")
         return RedirectResponse(f"{connections_page}?error=youtube_failed")
 
     token_expiration = (

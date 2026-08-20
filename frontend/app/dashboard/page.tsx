@@ -32,8 +32,6 @@ export default function Dashboard(){
     }
 
     const getConnections = async () => {
-      console.log('Access Token:', session?.accessToken);
-
       try{
         const response = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/socials/connections/`, {
           headers: {
