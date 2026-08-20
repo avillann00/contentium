@@ -33,7 +33,7 @@ describe('SectionCard', () => {
   it('shows a loading state before the stats request resolves', () => {
     vi.mocked(axios.get).mockReturnValue(new Promise(() => {})) // never resolves
     render(<SectionCard {...baseConnection} />)
-    expect(screen.getByText('Loading...')).toBeInTheDocument()
+    expect(screen.getByText('Loading…')).toBeInTheDocument()
   })
 
   it('renders live stats when the platform is supported', async () => {
@@ -49,13 +49,37 @@ describe('SectionCard', () => {
     render(<SectionCard {...baseConnection} />)
 
     expect(await screen.findByText('My Channel')).toBeInTheDocument()
-    expect(screen.getByText(/subscribers: 100/i)).toBeInTheDocument()
-    expect(screen.getByText(/videos: 10/i)).toBeInTheDocument()
-    expect(screen.getByText(/views: 5000/i)).toBeInTheDocument()
+    expect(screen.getByText('100')).toBeInTheDocument()
+    expect(screen.getByText('subscribers')).toBeInTheDocument()
+    expect(screen.getByText('10')).toBeInTheDocument()
+    expect(screen.getByText('videos')).toBeInTheDocument()
+    expect(screen.getByText('5000')).toBeInTheDocument()
+    expect(screen.getByText('views')).toBeInTheDocument()
     expect(axios.get).toHaveBeenCalledWith(
       'http://localhost:8000/socials/connections/1/stats/',
       { headers: { Authorization: 'Bearer test-access-token' } },
     )
+  })
+
+  it('shows a platform label so the card is identifiable without live stats', async () => {
+    vi.mocked(axios.get).mockResolvedValueOnce({
+      data: { supported: false, display_name: null, avatar_url: null, stats: null },
+    })
+
+    render(<SectionCard {...baseConnection} platform="tiktok" />)
+
+    expect(await screen.findByText('TikTok')).toBeInTheDocument()
+  })
+
+  it('links to the account detail page', async () => {
+    vi.mocked(axios.get).mockResolvedValueOnce({
+      data: { supported: false, display_name: null, avatar_url: null, stats: null },
+    })
+
+    render(<SectionCard {...baseConnection} />)
+
+    const link = await screen.findByRole('link')
+    expect(link).toHaveAttribute('href', '/dashboard/accounts/1')
   })
 
   it('falls back to placeholder text when the platform is not supported', async () => {
@@ -65,7 +89,7 @@ describe('SectionCard', () => {
 
     render(<SectionCard {...baseConnection} platform="tiktok" />)
 
-    expect(await screen.findByText('Other Information.')).toBeInTheDocument()
+    expect(await screen.findByText('Other information.')).toBeInTheDocument()
   })
 
   it('falls back to placeholder text if the stats request fails', async () => {
@@ -73,6 +97,6 @@ describe('SectionCard', () => {
 
     render(<SectionCard {...baseConnection} />)
 
-    expect(await screen.findByText('Other Information.')).toBeInTheDocument()
+    expect(await screen.findByText('Other information.')).toBeInTheDocument()
   })
 })
