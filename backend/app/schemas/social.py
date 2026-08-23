@@ -1,4 +1,5 @@
-from datetime import datetime
+from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -32,3 +33,16 @@ class ConnectionStatsOut(BaseModel):
     display_name: str | None = None
     avatar_url: str | None = None
     stats: dict[str, int | None] | None = None
+
+
+class ConnectionStatOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    snapshot_date: date
+    stats: dict[str, int | None]
+
+
+class InsightOut(BaseModel):
+    id: str
+    tone: Literal["positive", "neutral", "info"]
+    message: str

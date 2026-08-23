@@ -7,9 +7,18 @@ from sqlalchemy import select
 
 from app.config import get_settings
 from app.deps import CurrentUser, DbSession
-from app.models.social import Connection, Platform
-from app.schemas.social import ConnectionOut, ConnectionStatsOut, TikTokInitiateOut, YouTubeInitiateOut
+from app.models.social import Connection, ConnectionStat, Platform
+from app.schemas.social import (
+    ConnectionOut,
+    ConnectionStatOut,
+    ConnectionStatsOut,
+    InsightOut,
+    TikTokInitiateOut,
+    YouTubeInitiateOut,
+)
+from app.services.insights import generate_insights
 from app.services.security import create_state_token, decode_state_token
+from app.services.snapshots import capture_snapshot_if_needed
 from app.services.tiktok import TikTokOAuthService
 from app.services.youtube import YouTubeOAuthService
 
@@ -21,6 +30,18 @@ tiktok_service = TikTokOAuthService()
 youtube_service = YouTubeOAuthService()
 
 
+async def _get_owned_connection(db: DbSession, connection_id: int, user_id: int) -> Connection:
+    result = await db.execute(select(Connection).where(Connection.id == connection_id))
+    connection = result.scalar_one_or_none()
+
+    if connection is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Connection not found")
+    if connection.user_id != user_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not your connection")
+
+    return connection
+
+
 @router.get("/connections/", response_model=list[ConnectionOut])
 async def list_connections(current_user: CurrentUser, db: DbSession):
     result = await db.execute(select(Connection).where(Connection.user_id == current_user.id))
@@ -29,13 +50,7 @@ async def list_connections(current_user: CurrentUser, db: DbSession):
 
 @router.delete("/connections/{connection_id}/", status_code=status.HTTP_204_NO_CONTENT)
 async def disconnect(connection_id: int, current_user: CurrentUser, db: DbSession):
-    result = await db.execute(select(Connection).where(Connection.id == connection_id))
-    connection = result.scalar_one_or_none()
-
-    if connection is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Connection not found")
-    if connection.user_id != current_user.id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not your connection")
+    connection = await _get_owned_connection(db, connection_id, current_user.id)
 
     if connection.platform == Platform.tiktok:
         await tiktok_service.revoke(connection.access_token)
@@ -48,13 +63,7 @@ async def disconnect(connection_id: int, current_user: CurrentUser, db: DbSessio
 
 @router.get("/connections/{connection_id}/stats/", response_model=ConnectionStatsOut)
 async def connection_stats(connection_id: int, current_user: CurrentUser, db: DbSession):
-    result = await db.execute(select(Connection).where(Connection.id == connection_id))
-    connection = result.scalar_one_or_none()
-
-    if connection is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Connection not found")
-    if connection.user_id != current_user.id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not your connection")
+    connection = await _get_owned_connection(db, connection_id, current_user.id)
 
     if connection.platform != Platform.youtube:
         return ConnectionStatsOut(supported=False)
@@ -79,16 +88,56 @@ async def connection_stats(connection_id: int, current_user: CurrentUser, db: Db
         logger.exception("Failed to fetch YouTube stats for connection %s", connection.id)
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Failed to fetch YouTube stats")
 
+    stats_payload = {
+        "subscribers": info["subscriber_count"],
+        "videos": info["video_count"],
+        "views": info["view_count"],
+    }
+
+    try:
+        await capture_snapshot_if_needed(db, connection.id, stats_payload)
+    except Exception:
+        # Snapshot capture is best-effort — never let it break the live-stats response.
+        logger.exception("Failed to capture stat snapshot for connection %s", connection.id)
+
     return ConnectionStatsOut(
         supported=True,
         display_name=info["title"],
         avatar_url=info["thumbnail_url"],
-        stats={
-            "subscribers": info["subscriber_count"],
-            "videos": info["video_count"],
-            "views": info["view_count"],
-        },
+        stats=stats_payload,
     )
+
+
+@router.get("/connections/{connection_id}/history/", response_model=list[ConnectionStatOut])
+async def connection_history(connection_id: int, current_user: CurrentUser, db: DbSession):
+    await _get_owned_connection(db, connection_id, current_user.id)
+
+    result = await db.execute(
+        select(ConnectionStat)
+        .where(ConnectionStat.connection_id == connection_id)
+        .order_by(ConnectionStat.snapshot_date.asc())
+    )
+    return result.scalars().all()
+
+
+@router.get("/connections/{connection_id}/insights/", response_model=list[InsightOut])
+async def connection_insights(connection_id: int, current_user: CurrentUser, db: DbSession):
+    if not current_user.is_pro:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Pro subscription required")
+
+    await _get_owned_connection(db, connection_id, current_user.id)
+
+    result = await db.execute(
+        select(ConnectionStat)
+        .where(ConnectionStat.connection_id == connection_id)
+        .order_by(ConnectionStat.snapshot_date.asc())
+    )
+    history_rows = result.scalars().all()
+
+    current_stats = history_rows[-1].stats if history_rows else {}
+    history = [{"snapshot_date": row.snapshot_date, "stats": row.stats} for row in history_rows]
+
+    return generate_insights(current_stats, history)
 
 
 @router.get("/connect/tiktok/initiate/", response_model=TikTokInitiateOut)
