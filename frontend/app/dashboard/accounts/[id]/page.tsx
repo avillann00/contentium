@@ -5,6 +5,7 @@ import { useSession } from 'next-auth/react'
 import { useParams, useRouter } from 'next/navigation'
 import axios from 'axios'
 import { PLATFORM_LABELS } from '../../../lib/platforms'
+import ConnectionHistoryChart from '../../../components/ConnectionHistoryChart'
 
 type Connection = {
   id: number,
@@ -25,6 +26,21 @@ type ConnectionStats = {
   stats: Record<string, number | null> | null,
 }
 
+type ConnectionStatSnapshot = {
+  snapshot_date: string,
+  stats: Record<string, number | null>,
+}
+
+type InsightItem = {
+  id: string,
+  tone: 'positive' | 'neutral' | 'info',
+  message: string,
+}
+
+type ExtendedUser = {
+  is_pro?: boolean | null
+}
+
 export default function AccountDetail(){
   const { data: session, status } = useSession()
   const params = useParams<{ id: string }>()
@@ -32,8 +48,12 @@ export default function AccountDetail(){
 
   const [connection, setConnection] = useState<Connection | null>(null)
   const [stats, setStats] = useState<ConnectionStats | null>(null)
+  const [history, setHistory] = useState<ConnectionStatSnapshot[]>([])
+  const [insights, setInsights] = useState<InsightItem[] | null>(null)
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
+
+  const isPro = !!(session?.user as ExtendedUser | undefined)?.is_pro
 
   useEffect(() => {
     if (status !== 'authenticated') return
@@ -42,14 +62,23 @@ export default function AccountDetail(){
 
     const load = async () => {
       try {
-        const [connectionsRes, statsRes] = await Promise.all([
+        const requests: [
+          Promise<{ data: Connection[] }>,
+          Promise<{ data: ConnectionStats }>,
+          Promise<{ data: ConnectionStatSnapshot[] }>,
+        ] = [
           axios.get<Connection[]>(`${process.env.NEXT_PUBLIC_API_URL}/socials/connections/`, {
             headers: { Authorization: `Bearer ${session.accessToken}` }
           }),
           axios.get<ConnectionStats>(`${process.env.NEXT_PUBLIC_API_URL}/socials/connections/${params.id}/stats/`, {
             headers: { Authorization: `Bearer ${session.accessToken}` }
           }),
-        ])
+          axios.get<ConnectionStatSnapshot[]>(`${process.env.NEXT_PUBLIC_API_URL}/socials/connections/${params.id}/history/`, {
+            headers: { Authorization: `Bearer ${session.accessToken}` }
+          }),
+        ]
+
+        const [connectionsRes, statsRes, historyRes] = await Promise.all(requests)
 
         const match = connectionsRes.data.find((c) => String(c.id) === params.id)
 
@@ -60,6 +89,7 @@ export default function AccountDetail(){
         } else {
           setConnection(match)
           setStats(statsRes.data)
+          setHistory(historyRes.data)
         }
       } catch (error) {
         console.error('Error loading account detail: ', error)
@@ -75,6 +105,30 @@ export default function AccountDetail(){
       cancelled = true
     }
   }, [status, session, params.id])
+
+  useEffect(() => {
+    if (status !== 'authenticated' || !isPro) return
+
+    let cancelled = false
+
+    const loadInsights = async () => {
+      try {
+        const { data } = await axios.get<InsightItem[]>(
+          `${process.env.NEXT_PUBLIC_API_URL}/socials/connections/${params.id}/insights/`,
+          { headers: { Authorization: `Bearer ${session!.accessToken}` } }
+        )
+        if (!cancelled) setInsights(data)
+      } catch (error) {
+        console.error('Error loading insights: ', error)
+      }
+    }
+
+    loadInsights()
+
+    return () => {
+      cancelled = true
+    }
+  }, [status, session, params.id, isPro])
 
   if (loading) {
     return <div className='px-8 py-8 text-ink-soft text-sm'>Loading…</div>
@@ -98,8 +152,10 @@ export default function AccountDetail(){
     month: 'short', day: 'numeric', year: 'numeric'
   })
 
+  const toneClass = { positive: 'text-live', neutral: 'text-ink', info: 'text-ink-soft' }
+
   return(
-    <div className='px-8 py-8 max-w-2xl'>
+    <div className='px-8 py-8 max-w-3xl'>
       <button onClick={() => router.push('/dashboard')} className='font-mono text-xs text-ink-soft mb-6 block'>
         &larr; Back to dashboard
       </button>
@@ -143,13 +199,35 @@ export default function AccountDetail(){
         </div>
       )}
 
-      <div className='border border-line rounded-lg bg-paper-raised px-8 py-8 text-center max-w-lg'>
-        <div className='text-2xl mb-3 opacity-60'>◐</div>
-        <h2 className='font-display text-lg text-ink mb-1.5'>Insights coming soon</h2>
-        <p className='text-sm text-ink-soft max-w-sm mx-auto'>
-          AI-driven suggestions on content, timing, and trends will show up here once this feature ships.
-        </p>
-      </div>
+      <div className='font-mono text-[0.6875rem] tracking-wider uppercase text-ink-soft mb-3'>Trends</div>
+      <ConnectionHistoryChart history={history} />
+
+      <div className='font-mono text-[0.6875rem] tracking-wider uppercase text-ink-soft mt-8 mb-3'>Insights</div>
+      {isPro ? (
+        <div className='border border-line rounded-lg bg-paper-raised px-6 py-6 max-w-lg flex flex-col gap-3'>
+          {insights === null ? (
+            <div className='text-sm text-ink-soft'>Loading…</div>
+          ) : (
+            insights.map((insight) => (
+              <div key={insight.id} className={`text-sm ${toneClass[insight.tone]}`}>{insight.message}</div>
+            ))
+          )}
+        </div>
+      ) : (
+        <div className='border border-line rounded-lg bg-paper-raised px-8 py-8 text-center max-w-lg'>
+          <div className='text-2xl mb-3 opacity-60'>◐</div>
+          <h2 className='font-display text-lg text-ink mb-1.5'>Unlock performance insights</h2>
+          <p className='text-sm text-ink-soft max-w-sm mx-auto mb-4'>
+            Pro members get plain-language insights on subscriber growth, upload pace, and reach — based on your account&apos;s real stats.
+          </p>
+          <button
+            onClick={() => router.push('/dashboard/profile/pro')}
+            className='border border-signal rounded-md px-4 py-2 bg-signal text-signal-ink font-semibold text-sm'
+          >
+            Go Pro
+          </button>
+        </div>
+      )}
     </div>
   )
 }
