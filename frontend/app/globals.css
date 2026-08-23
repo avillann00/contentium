@@ -15,6 +15,10 @@
   --color-alert: #d3573f;
   --color-line: #e2e5ea;
   --color-rail-line: #322d22;
+  /* Same amber hue as --color-signal, but a deeper step for dark-mode chart
+     marks — --color-signal itself (L≈0.73) fails the dataviz skill's dark-mode
+     OKLCH lightness band (0.48-0.67); this passes all checks. */
+  --color-chart-line: #e2963a;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -24,6 +28,7 @@
     --color-ink: #f1ece1;
     --color-ink-soft: #b7b0a0;
     --color-line: #322d22;
+    --color-chart-line: #c9822f;
   }
 }
 
@@ -38,6 +43,7 @@
   --color-cream-soft: var(--color-cream-soft);
   --color-signal: var(--color-signal);
   --color-signal-ink: var(--color-signal-ink);
+  --color-chart-line: var(--color-chart-line);
   --color-live: var(--color-live);
   --color-alert: var(--color-alert);
   --color-line: var(--color-line);
