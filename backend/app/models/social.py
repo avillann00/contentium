@@ -1,7 +1,7 @@
 import enum
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -68,3 +68,24 @@ class Insight(Base):
     impressions: Mapped[int | None] = mapped_column(Integer, default=0, nullable=True)
     saved: Mapped[int | None] = mapped_column(Integer, default=0, nullable=True)
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ConnectionStat(Base):
+    """One row per connection per UTC calendar day, capturing whatever the
+    platform's live /stats/ response returned that day (see services/snapshots.py).
+    stats is JSONB rather than fixed columns so different platforms' differently-
+    shaped stat dicts don't need a schema change. Unlike every other FK in this
+    file (SET_NULL, preserving orphaned-but-informative history), this one
+    CASCADEs: a snapshot with no owning connection has nothing to display it
+    against and isn't worth keeping."""
+
+    __tablename__ = "connection_stats"
+    __table_args__ = (
+        UniqueConstraint("connection_id", "snapshot_date", name="uq_connection_stat_connection_date"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    connection_id: Mapped[int] = mapped_column(ForeignKey("connections.id", ondelete="CASCADE"), nullable=False)
+    snapshot_date: Mapped[date] = mapped_column(Date, nullable=False)
+    stats: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    captured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
