@@ -1,9 +1,17 @@
 'use client'
 
+import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import { useSession } from 'next-auth/react'
 
 export default function PaymentSuccess(){
   const router = useRouter()
+  const { update } = useSession()
+
+  useEffect(() => {
+    // Refreshes is_pro from the backend so it's not stale on return from Stripe checkout.
+    update()
+  }, [update])
 
   return(
     <div className='w-screen h-screen bg-paper flex flex-col items-center justify-center gap-4'>

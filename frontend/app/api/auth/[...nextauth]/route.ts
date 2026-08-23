@@ -45,7 +45,7 @@ const handler = NextAuth({
   },
 
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger }) {
       if (user) {
         const payload = {
           id: user.id,
@@ -61,6 +61,33 @@ const handler = NextAuth({
           expiresIn: '1h',
         })
       }
+
+      // Session { strategy: 'jwt' } means everything below is otherwise frozen
+      // at sign-in — is_pro would stay stale after a Stripe purchase without
+      // this. Triggered by calling useSession()'s update() client-side.
+      if (trigger === 'update' && token.accessToken) {
+        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/users/me/`, {
+          headers: { Authorization: `Bearer ${token.accessToken}` },
+        })
+
+        if (res.ok) {
+          const me = await res.json()
+          token.is_pro = me.is_pro
+          token.accessToken = jwt.sign(
+            {
+              id: token.id,
+              email: token.email,
+              is_pro: me.is_pro,
+              first_name: token.first_name,
+              last_name: token.last_name,
+              username: token.username,
+            },
+            process.env.NEXTAUTH_SECRET!,
+            { algorithm: 'HS256', expiresIn: '1h' }
+          )
+        }
+      }
+
       return token
     },
     async session({ session, token }) {
