@@ -27,8 +27,7 @@ export default function Pricing(){
             <li>Content management</li>
             <li>Social media integration</li>
             <li>Use of graphs</li>
-            <li>Access to AI</li>
-            <li>Machine learning insights</li>
+            <li>Performance insights</li>
           </ul>
         </div>
       </section>
