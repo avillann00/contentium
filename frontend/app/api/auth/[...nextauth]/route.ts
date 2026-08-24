@@ -3,6 +3,35 @@ import GoogleProvider from 'next-auth/providers/google';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import * as jwt from 'jsonwebtoken'
 
+type AuthoritativeUser = {
+  id: number
+  email: string
+  is_pro: boolean
+  first_name: string
+  last_name: string
+  username: string
+}
+
+async function fetchAuthoritativeUser(email: string): Promise<AuthoritativeUser | null> {
+  // A provisional, minimal token is enough to call our own /users/me/ - the
+  // backend's get_current_user dependency identifies by the `email` claim
+  // alone (get-or-create), it doesn't need is_pro to already be correct.
+  const provisionalToken = jwt.sign({ email }, process.env.NEXTAUTH_SECRET!, {
+    algorithm: 'HS256',
+    expiresIn: '1h',
+  })
+
+  try {
+    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/users/me/`, {
+      headers: { Authorization: `Bearer ${provisionalToken}` },
+    })
+    if (!res.ok) return null
+    return await res.json()
+  } catch {
+    return null
+  }
+}
+
 const handler = NextAuth({
   providers: [
     GoogleProvider({
@@ -46,45 +75,45 @@ const handler = NextAuth({
 
   callbacks: {
     async jwt({ token, user, trigger }) {
-      if (user) {
-        const payload = {
-          id: user.id,
-          email: user.email,
-          is_pro: user.is_pro ?? false,
-          first_name: user.first_name,
-          last_name: user.last_name,
-          username: user.username
-        }
+      const email = user?.email ?? (token.email as string | undefined)
 
-        token.accessToken = jwt.sign(payload, process.env.NEXTAUTH_SECRET!, {
-          algorithm: 'HS256',
-          expiresIn: '1h',
-        })
-      }
-
-      // Session { strategy: 'jwt' } means everything below is otherwise frozen
-      // at sign-in — is_pro would stay stale after a Stripe purchase without
-      // this. Triggered by calling useSession()'s update() client-side.
-      if (trigger === 'update' && token.accessToken) {
-        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/users/me/`, {
-          headers: { Authorization: `Bearer ${token.accessToken}` },
-        })
-
-        if (res.ok) {
-          const me = await res.json()
-          token.is_pro = me.is_pro
-          token.accessToken = jwt.sign(
-            {
-              id: token.id,
-              email: token.email,
-              is_pro: me.is_pro,
-              first_name: token.first_name,
-              last_name: token.last_name,
-              username: token.username,
-            },
-            process.env.NEXTAUTH_SECRET!,
-            { algorithm: 'HS256', expiresIn: '1h' }
-          )
+      // Always re-fetch authoritative user data from our own DB by email,
+      // rather than trusting whichever provider's `user` object happens to
+      // be on hand: Google's OAuth profile carries no is_pro/username/etc at
+      // all (only credentials' authorize() response ever did), so relying on
+      // `user.is_pro` directly meant a fresh Google sign-in silently reset
+      // is_pro to false regardless of real DB state. Runs both at initial
+      // sign-in and on the explicit update() trigger (e.g. post-checkout).
+      if (user || trigger === 'update') {
+        if (email) {
+          const authoritative = await fetchAuthoritativeUser(email)
+          if (authoritative) {
+            token.id = String(authoritative.id)
+            token.email = authoritative.email
+            token.is_pro = authoritative.is_pro
+            token.first_name = authoritative.first_name
+            token.last_name = authoritative.last_name
+            token.username = authoritative.username
+            token.accessToken = jwt.sign(authoritative, process.env.NEXTAUTH_SECRET!, {
+              algorithm: 'HS256',
+              expiresIn: '1h',
+            })
+          } else if (user) {
+            // Backend unreachable at sign-in - fall back to whatever the
+            // provider gave us rather than blocking sign-in entirely.
+            const payload = {
+              id: user.id,
+              email: user.email,
+              is_pro: user.is_pro ?? false,
+              first_name: user.first_name,
+              last_name: user.last_name,
+              username: user.username,
+            }
+            token.accessToken = jwt.sign(payload, process.env.NEXTAUTH_SECRET!, {
+              algorithm: 'HS256',
+              expiresIn: '1h',
+            })
+          }
         }
       }
 
