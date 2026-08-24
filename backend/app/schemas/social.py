@@ -46,3 +46,15 @@ class InsightOut(BaseModel):
     id: str
     tone: Literal["positive", "neutral", "info"]
     message: str
+
+
+class ForecastPointOut(BaseModel):
+    snapshot_date: date
+    value: float
+    tier: Literal["naive", "model"]
+    confidence: float | None
+
+
+class MetricForecastOut(BaseModel):
+    metric: str
+    points: list[ForecastPointOut]

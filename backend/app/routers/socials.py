@@ -7,12 +7,15 @@ from sqlalchemy import select
 
 from app.config import get_settings
 from app.deps import CurrentUser, DbSession
+from app.ml.features import METRICS, SnapshotRow
+from app.ml.predict import get_forecast
 from app.models.social import Connection, ConnectionStat, Platform
 from app.schemas.social import (
     ConnectionOut,
     ConnectionStatOut,
     ConnectionStatsOut,
     InsightOut,
+    MetricForecastOut,
     TikTokInitiateOut,
     YouTubeInitiateOut,
 )
@@ -40,6 +43,16 @@ async def _get_owned_connection(db: DbSession, connection_id: int, user_id: int)
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not your connection")
 
     return connection
+
+
+async def _get_snapshot_history(db: DbSession, connection_id: int) -> list[SnapshotRow]:
+    result = await db.execute(
+        select(ConnectionStat)
+        .where(ConnectionStat.connection_id == connection_id)
+        .order_by(ConnectionStat.snapshot_date.asc())
+    )
+    rows = result.scalars().all()
+    return [{"snapshot_date": row.snapshot_date, "stats": row.stats} for row in rows]
 
 
 @router.get("/connections/", response_model=list[ConnectionOut])
@@ -126,18 +139,21 @@ async def connection_insights(connection_id: int, current_user: CurrentUser, db:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Pro subscription required")
 
     await _get_owned_connection(db, connection_id, current_user.id)
-
-    result = await db.execute(
-        select(ConnectionStat)
-        .where(ConnectionStat.connection_id == connection_id)
-        .order_by(ConnectionStat.snapshot_date.asc())
-    )
-    history_rows = result.scalars().all()
-
-    current_stats = history_rows[-1].stats if history_rows else {}
-    history = [{"snapshot_date": row.snapshot_date, "stats": row.stats} for row in history_rows]
+    history = await _get_snapshot_history(db, connection_id)
+    current_stats = history[-1]["stats"] if history else {}
 
     return generate_insights(current_stats, history)
+
+
+@router.get("/connections/{connection_id}/forecast/", response_model=list[MetricForecastOut])
+async def connection_forecast(connection_id: int, current_user: CurrentUser, db: DbSession):
+    if not current_user.is_pro:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Pro subscription required")
+
+    await _get_owned_connection(db, connection_id, current_user.id)
+    history = await _get_snapshot_history(db, connection_id)
+
+    return [MetricForecastOut(metric=metric, points=get_forecast(history, metric)) for metric in METRICS]
 
 
 @router.get("/connect/tiktok/initiate/", response_model=TikTokInitiateOut)

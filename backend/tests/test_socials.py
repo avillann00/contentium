@@ -187,6 +187,86 @@ async def test_insights_returns_list_for_pro_owner(client, db_session, auth_head
     assert len(response.json()) >= 1
 
 
+async def test_forecast_unknown_connection_returns_404_for_pro_user(client, db_session, auth_header):
+    owner = await _get_or_create_user(client, db_session, "forecast-404@example.com", auth_header)
+    owner.is_pro = True
+    await db_session.commit()
+
+    response = await client.get(
+        "/socials/connections/999999/forecast/", headers=auth_header("forecast-404@example.com")
+    )
+    assert response.status_code == 404
+
+
+async def test_forecast_forbidden_for_non_pro_owner(client, db_session, auth_header):
+    owner = await _get_or_create_user(client, db_session, "forecast-free@example.com", auth_header)
+    connection = Connection(user_id=owner.id, platform=Platform.youtube, external_user_id="forecast-1", access_token="secret")
+    db_session.add(connection)
+    await db_session.commit()
+    await db_session.refresh(connection)
+
+    response = await client.get(
+        f"/socials/connections/{connection.id}/forecast/", headers=auth_header("forecast-free@example.com")
+    )
+    assert response.status_code == 403
+
+
+async def test_forecast_forbidden_for_non_owner(client, db_session, auth_header):
+    owner = await _get_or_create_user(client, db_session, "forecast-owner2@example.com", auth_header)
+    connection = Connection(user_id=owner.id, platform=Platform.youtube, external_user_id="forecast-2", access_token="secret")
+    db_session.add(connection)
+    await db_session.commit()
+    await db_session.refresh(connection)
+
+    intruder = await _get_or_create_user(client, db_session, "forecast-intruder@example.com", auth_header)
+    intruder.is_pro = True
+    await db_session.commit()
+
+    response = await client.get(
+        f"/socials/connections/{connection.id}/forecast/", headers=auth_header("forecast-intruder@example.com")
+    )
+    assert response.status_code == 403
+
+
+async def test_forecast_defaults_to_naive_tier_with_no_promoted_model(
+    client, db_session, auth_header, monkeypatch, tmp_path
+):
+    from app.ml import predict, registry
+
+    monkeypatch.setattr(registry, "ARTIFACTS_DIR", tmp_path)
+    monkeypatch.setattr(registry, "POINTER_PATH", tmp_path / "current.json")
+    monkeypatch.setattr(predict, "_cache_loaded", False)
+    monkeypatch.setattr(predict, "_cached_models", None)
+
+    owner = await _get_or_create_user(client, db_session, "forecast-pro@example.com", auth_header)
+    owner.is_pro = True
+    await db_session.commit()
+
+    connection = Connection(user_id=owner.id, platform=Platform.youtube, external_user_id="forecast-3", access_token="secret")
+    db_session.add(connection)
+    await db_session.commit()
+    await db_session.refresh(connection)
+
+    for i, day in enumerate([20, 21, 22]):
+        db_session.add(
+            ConnectionStat(
+                connection_id=connection.id,
+                snapshot_date=date(2026, 8, day),
+                stats={"subscribers": 100 + i * 5, "videos": 5, "views": 5000 + i * 100},
+            )
+        )
+    await db_session.commit()
+
+    response = await client.get(
+        f"/socials/connections/{connection.id}/forecast/", headers=auth_header("forecast-pro@example.com")
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert {item["metric"] for item in payload} == {"subscribers", "videos", "views"}
+    for item in payload:
+        assert all(point["tier"] == "naive" for point in item["points"])
+
+
 async def test_stats_snapshot_is_deduped_within_the_same_day(client, db_session, auth_header):
     owner = await _get_or_create_user(client, db_session, "dedup-owner@example.com", auth_header)
     connection = Connection(user_id=owner.id, platform=Platform.youtube, external_user_id="dedup-1", access_token="secret")
