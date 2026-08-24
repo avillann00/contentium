@@ -14,6 +14,18 @@ type Snapshot = {
   stats: Record<string, number | null>
 }
 
+type ForecastPoint = {
+  snapshot_date: string
+  value: number
+  tier: 'naive' | 'model'
+  confidence: number | null
+}
+
+type MetricForecast = {
+  metric: string
+  points: ForecastPoint[]
+}
+
 const METRICS: { key: string, label: string }[] = [
   { key: 'subscribers', label: 'Subscribers' },
   { key: 'videos', label: 'Videos' },
@@ -28,26 +40,50 @@ function formatNumber(value: number): string {
   return new Intl.NumberFormat('en-US').format(value)
 }
 
-type TooltipPayloadItem = { value?: number, payload?: { dateLabel?: string } }
+type ChartRow = {
+  dateLabel: string
+  value: number | null
+  forecastValue: number | null
+  tier?: 'naive' | 'model'
+  confidence?: number | null
+}
+
+type TooltipPayloadItem = { payload?: ChartRow }
 
 function ChartTooltip({ active, payload, label: metricLabel }: { active?: boolean, payload?: TooltipPayloadItem[], label?: string }) {
   if (!active || !payload?.length) return null
-  const point = payload[0]
-  if (point.value === undefined) return null
+  const row = payload[0]?.payload
+  if (!row) return null
+
+  const isForecast = row.forecastValue != null
+  const value = isForecast ? row.forecastValue : row.value
+  if (value == null) return null
+
+  const tierLabel = row.tier === 'model' ? 'Model forecast' : 'Estimated from this channel’s recent trend'
+  const confidenceLabel = row.confidence != null ? ` · ${Math.round(row.confidence * 100)}% confidence` : ''
 
   return (
-    <div className='bg-paper-raised border border-line rounded-md px-3 py-2 shadow-sm'>
-      <div className='font-mono text-[0.625rem] tracking-wider uppercase text-ink-soft'>{point.payload?.dateLabel}</div>
+    <div className='bg-paper-raised border border-line rounded-md px-3 py-2 shadow-sm max-w-52'>
+      <div className='font-mono text-[0.625rem] tracking-wider uppercase text-ink-soft'>{row.dateLabel}</div>
       <div className='flex items-center gap-1.5 mt-0.5'>
-        <span className='inline-block w-2.5 h-[2px] bg-chart-line' />
-        <span className='font-mono tabular-nums text-sm font-semibold text-ink'>{formatNumber(point.value)}</span>
+        {isForecast ? (
+          <span className='inline-block w-2.5 border-t-2 border-dashed border-chart-line' />
+        ) : (
+          <span className='inline-block w-2.5 h-[2px] bg-chart-line' />
+        )}
+        <span className='font-mono tabular-nums text-sm font-semibold text-ink'>{formatNumber(value)}</span>
         <span className='text-xs text-ink-soft'>{metricLabel}</span>
       </div>
+      {isForecast && (
+        <div className='text-[0.625rem] text-ink-soft mt-1 leading-snug'>
+          {tierLabel}{confidenceLabel} — not confirmed data.
+        </div>
+      )}
     </div>
   )
 }
 
-function MetricChart({ metricKey, label, history }: { metricKey: string, label: string, history: Snapshot[] }) {
+function MetricChart({ metricKey, label, history, forecastPoints }: { metricKey: string, label: string, history: Snapshot[], forecastPoints?: ForecastPoint[] }) {
   if (history.length === 0) {
     return (
       <div className='border border-line rounded-md bg-paper-raised px-4 py-6'>
@@ -68,12 +104,30 @@ function MetricChart({ metricKey, label, history }: { metricKey: string, label: 
     )
   }
 
-  const data = history.map((snap) => ({
-    date: snap.snapshot_date,
+  const realRows: ChartRow[] = history.map((snap) => ({
     dateLabel: formatDate(snap.snapshot_date),
     value: snap.stats[metricKey] ?? null,
+    forecastValue: null,
   }))
-  const lastValue = data[data.length - 1].value
+
+  const hasForecast = !!forecastPoints?.length
+  if (hasForecast) {
+    // Duplicate the last real value onto the forecast series at the same x
+    // position, so the dashed line visually connects to where the solid line
+    // ends instead of starting from a gap.
+    realRows[realRows.length - 1] = { ...realRows[realRows.length - 1], forecastValue: realRows[realRows.length - 1].value }
+  }
+
+  const forecastRows: ChartRow[] = (forecastPoints ?? []).map((point) => ({
+    dateLabel: formatDate(point.snapshot_date),
+    value: null,
+    forecastValue: point.value,
+    tier: point.tier,
+    confidence: point.confidence,
+  }))
+
+  const data = [...realRows, ...forecastRows]
+  const lastValue = realRows[realRows.length - 1].value
 
   return (
     <div className='border border-line rounded-md bg-paper-raised px-4 py-4'>
@@ -109,17 +163,41 @@ function MetricChart({ metricKey, label, history }: { metricKey: string, label: 
             activeDot={{ r: 4, stroke: 'var(--color-paper-raised)', strokeWidth: 2 }}
             isAnimationActive={false}
           />
+          {hasForecast && (
+            <Line
+              type='monotone'
+              dataKey='forecastValue'
+              stroke='var(--color-chart-line)'
+              strokeWidth={2}
+              strokeOpacity={0.55}
+              strokeDasharray='5 4'
+              dot={{ r: 3, fill: 'var(--color-paper-raised)', stroke: 'var(--color-chart-line)', strokeWidth: 1.5, strokeOpacity: 0.7 }}
+              activeDot={{ r: 4, stroke: 'var(--color-paper-raised)', strokeWidth: 2 }}
+              isAnimationActive={false}
+            />
+          )}
         </LineChart>
       </ResponsiveContainer>
+      {hasForecast && (
+        <div className='text-[0.625rem] text-ink-soft mt-2'>
+          Dashed points are a forecast, not confirmed data.
+        </div>
+      )}
     </div>
   )
 }
 
-export default function ConnectionHistoryChart({ history }: { history: Snapshot[] }) {
+export default function ConnectionHistoryChart({ history, forecasts }: { history: Snapshot[], forecasts?: MetricForecast[] | null }) {
   return (
     <div className='grid grid-cols-1 sm:grid-cols-3 gap-3'>
       {METRICS.map((metric) => (
-        <MetricChart key={metric.key} metricKey={metric.key} label={metric.label} history={history} />
+        <MetricChart
+          key={metric.key}
+          metricKey={metric.key}
+          label={metric.label}
+          history={history}
+          forecastPoints={forecasts?.find((f) => f.metric === metric.key)?.points}
+        />
       ))}
     </div>
   )

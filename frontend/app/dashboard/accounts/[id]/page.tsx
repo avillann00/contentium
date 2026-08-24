@@ -37,6 +37,18 @@ type InsightItem = {
   message: string,
 }
 
+type ForecastPoint = {
+  snapshot_date: string,
+  value: number,
+  tier: 'naive' | 'model',
+  confidence: number | null,
+}
+
+type MetricForecast = {
+  metric: string,
+  points: ForecastPoint[],
+}
+
 type ExtendedUser = {
   is_pro?: boolean | null
 }
@@ -50,6 +62,7 @@ export default function AccountDetail(){
   const [stats, setStats] = useState<ConnectionStats | null>(null)
   const [history, setHistory] = useState<ConnectionStatSnapshot[]>([])
   const [insights, setInsights] = useState<InsightItem[] | null>(null)
+  const [forecasts, setForecasts] = useState<MetricForecast[] | null>(null)
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
 
@@ -111,19 +124,28 @@ export default function AccountDetail(){
 
     let cancelled = false
 
-    const loadInsights = async () => {
+    const loadProData = async () => {
       try {
-        const { data } = await axios.get<InsightItem[]>(
-          `${process.env.NEXT_PUBLIC_API_URL}/socials/connections/${params.id}/insights/`,
-          { headers: { Authorization: `Bearer ${session!.accessToken}` } }
-        )
-        if (!cancelled) setInsights(data)
+        const [insightsRes, forecastRes] = await Promise.all([
+          axios.get<InsightItem[]>(
+            `${process.env.NEXT_PUBLIC_API_URL}/socials/connections/${params.id}/insights/`,
+            { headers: { Authorization: `Bearer ${session!.accessToken}` } }
+          ),
+          axios.get<MetricForecast[]>(
+            `${process.env.NEXT_PUBLIC_API_URL}/socials/connections/${params.id}/forecast/`,
+            { headers: { Authorization: `Bearer ${session!.accessToken}` } }
+          ),
+        ])
+        if (!cancelled) {
+          setInsights(insightsRes.data)
+          setForecasts(forecastRes.data)
+        }
       } catch (error) {
-        console.error('Error loading insights: ', error)
+        console.error('Error loading insights/forecast: ', error)
       }
     }
 
-    loadInsights()
+    loadProData()
 
     return () => {
       cancelled = true
@@ -200,7 +222,7 @@ export default function AccountDetail(){
       )}
 
       <div className='font-mono text-[0.6875rem] tracking-wider uppercase text-ink-soft mb-3'>Trends</div>
-      <ConnectionHistoryChart history={history} />
+      <ConnectionHistoryChart history={history} forecasts={isPro ? forecasts : null} />
 
       <div className='font-mono text-[0.6875rem] tracking-wider uppercase text-ink-soft mt-8 mb-3'>Insights</div>
       {isPro ? (

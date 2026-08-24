@@ -44,9 +44,22 @@ const insights = [
   { id: 'subscriber_change', tone: 'positive', message: '+10 subscribers since your last check-in (up 10.0%).' },
 ]
 
-function mockEndpoints({ connectionsData = connections, statsData = stats, historyData = [] as unknown[], insightsData = insights as unknown[] } = {}) {
+const forecasts = [
+  { metric: 'subscribers', points: [{ snapshot_date: '2026-08-21', value: 130, tier: 'naive', confidence: null }] },
+  { metric: 'videos', points: [] },
+  { metric: 'views', points: [] },
+]
+
+function mockEndpoints({
+  connectionsData = connections,
+  statsData = stats,
+  historyData = [] as unknown[],
+  insightsData = insights as unknown[],
+  forecastData = forecasts as unknown[],
+} = {}) {
   vi.mocked(axios.get).mockImplementation((url: string) => {
     if (url.includes('/history/')) return Promise.resolve({ data: historyData })
+    if (url.includes('/forecast/')) return Promise.resolve({ data: forecastData })
     if (url.includes('/insights/')) return Promise.resolve({ data: insightsData })
     if (url.includes('/stats/')) return Promise.resolve({ data: statsData })
     return Promise.resolve({ data: connectionsData })
@@ -93,7 +106,7 @@ describe('Account detail page', () => {
     expect(mockPush).toHaveBeenCalledWith('/dashboard')
   })
 
-  it('shows an upgrade CTA instead of insights for non-Pro users, and never calls /insights/', async () => {
+  it('shows an upgrade CTA instead of insights for non-Pro users, and never calls /insights/ or /forecast/', async () => {
     mockSession.user.is_pro = false
     mockEndpoints()
 
@@ -102,6 +115,7 @@ describe('Account detail page', () => {
     expect(await screen.findByText(/unlock performance insights/i)).toBeInTheDocument()
     expect(screen.getByText('Go Pro')).toBeInTheDocument()
     expect(vi.mocked(axios.get).mock.calls.some(([url]) => String(url).includes('/insights/'))).toBe(false)
+    expect(vi.mocked(axios.get).mock.calls.some(([url]) => String(url).includes('/forecast/'))).toBe(false)
   })
 
   it('fetches and renders real insight messages for Pro users', async () => {
@@ -112,6 +126,20 @@ describe('Account detail page', () => {
 
     expect(await screen.findByText(/\+10 subscribers since your last check-in/i)).toBeInTheDocument()
     expect(screen.queryByText(/unlock performance insights/i)).not.toBeInTheDocument()
+  })
+
+  it('overlays forecast points on the trend chart for Pro users', async () => {
+    mockSession.user.is_pro = true
+    mockEndpoints({
+      historyData: [
+        { snapshot_date: '2026-08-20', stats: { subscribers: 100, videos: 5, views: 5000 } },
+        { snapshot_date: '2026-08-21', stats: { subscribers: 110, videos: 5, views: 5500 } },
+      ],
+    })
+
+    render(<AccountDetail />)
+
+    expect(await screen.findByText(/dashed points are a forecast, not confirmed data/i)).toBeInTheDocument()
   })
 
   it('renders the empty-history state per chart without throwing when there are zero snapshots', async () => {

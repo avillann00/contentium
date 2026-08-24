@@ -35,4 +35,39 @@ describe('ConnectionHistoryChart', () => {
     expect(screen.queryByText(/no history yet/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/first snapshot/i)).not.toBeInTheDocument()
   })
+
+  it('does not show a forecast disclaimer when no forecasts are provided', () => {
+    render(
+      <ConnectionHistoryChart
+        history={[
+          { snapshot_date: '2026-08-20', stats: { subscribers: 100, videos: 5, views: 5000 } },
+          { snapshot_date: '2026-08-21', stats: { subscribers: 110, videos: 6, views: 5500 } },
+        ]}
+      />
+    )
+    expect(screen.queryByText(/dashed points are a forecast/i)).not.toBeInTheDocument()
+  })
+
+  it('renders a dashed forecast line and a disclaimer only for metrics with forecast points', () => {
+    const { container } = render(
+      <ConnectionHistoryChart
+        history={[
+          { snapshot_date: '2026-08-20', stats: { subscribers: 100, videos: 5, views: 5000 } },
+          { snapshot_date: '2026-08-21', stats: { subscribers: 110, videos: 6, views: 5500 } },
+        ]}
+        forecasts={[
+          {
+            metric: 'subscribers',
+            points: [
+              { snapshot_date: '2026-08-22', value: 120, tier: 'naive', confidence: null },
+              { snapshot_date: '2026-08-23', value: 130, tier: 'naive', confidence: null },
+            ],
+          },
+        ]}
+      />
+    )
+
+    expect(screen.getAllByText(/dashed points are a forecast, not confirmed data/i)).toHaveLength(1)
+    expect(container.querySelectorAll('path[stroke-dasharray]').length).toBeGreaterThan(0)
+  })
 })
