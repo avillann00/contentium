@@ -11,12 +11,20 @@ export default function SiteNav(){
         <span className='w-2 h-2 rounded-full bg-signal shadow-[0_0_10px_1px_var(--color-signal)]' />
         Contentium
       </button>
-      <button
-        className='rounded-md border border-line px-4 py-1.5 text-sm font-semibold text-ink bg-paper hover:border-signal transition-colors'
-        onClick={() => router.push('/login')}
-      >
-        Login
-      </button>
+      <div className='flex items-center gap-2'>
+        <button
+          className='rounded-md border border-line px-4 py-1.5 text-sm font-semibold text-ink bg-paper hover:border-signal transition-colors'
+          onClick={() => router.push('/login')}
+        >
+          Login
+        </button>
+        <button
+          className='rounded-md border border-signal px-4 py-1.5 text-sm font-semibold text-signal-ink bg-signal hover:opacity-90 transition-opacity'
+          onClick={() => router.push('/register')}
+        >
+          Register
+        </button>
+      </div>
     </nav>
   )
 }
