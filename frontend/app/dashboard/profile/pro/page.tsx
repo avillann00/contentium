@@ -1,12 +1,9 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
-import { loadStripe } from '@stripe/stripe-js'
 import axios from 'axios'
-
-const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY!)
 
 type ExtendedUser = {
   name?: string | null
@@ -18,60 +15,60 @@ type ExtendedUser = {
 }
 
 export default function Pro(){
-  const { data: session, status } = useSession()
-
+  const { data: session } = useSession()
   const router = useRouter()
 
-  const [isPro, setIsPro] = useState(false)
-
-  useEffect(() => {
-    if(user?.is_pro){
-      setIsPro(true)
-    }
-  }, [])
+  const [error, setError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
 
   const user = session?.user as ExtendedUser | undefined
+  const isPro = !!user?.is_pro
 
   const handleSubmit = async () => {
     if(!session?.accessToken){
       return
     }
 
-    const { data } = await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/payments/stripe/create-checkout-session/`, {}, {
-      headers: {
-        Authorization: `Bearer ${session?.accessToken}`
-      }
-    })
+    setError(null)
+    setSubmitting(true)
 
-    if(data.error){
-      console.error(data.error)
-      return alert('Failed to create checkout session')
+    try {
+      const { data } = await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/payments/stripe/create-checkout-session/`, {}, {
+        headers: {
+          Authorization: `Bearer ${session.accessToken}`
+        }
+      })
+
+      window.location.href = data.url
+    } catch (err) {
+      console.error('Error creating checkout session: ', err)
+      setError('Unable to start checkout. Please try again.')
+      setSubmitting(false)
     }
-
-    const stripe = await stripePromise
-    const { error } = await stripe!.redirectToCheckout({
-      sessionId: data.sessionId
-    })
   }
 
   return(
-    <div className='w-screen h-screen bg-blue-50 flex flex-col justify-center items-center'>
+    <div className='px-8 py-8'>
       {session ? (
         <>
-          <h1 className='text-black text-center text-3xl mb-10'>Pro</h1>
-          <div className='flex flex-col text-black items-center'>
+          <h1 className='font-display text-2xl text-ink mb-6'>Pro</h1>
+          <div className='flex flex-col text-ink max-w-md'>
             {isPro ? (
               <h1>You are already a pro!</h1>
             ) : (
-              <div className='flex flex-col items-center'>
-                <div className='text-black text-xl text-center'>
-                  With the pro tier you will have access to advanced features such as AI and Machine Learning integration.
+              <div className='flex flex-col items-start gap-4'>
+                <div className='text-sm text-ink-soft'>
+                  With the pro tier you will have access to advanced features such as performance insights based on your account&apos;s stats.
                 </div>
+                {error && (
+                  <div className='text-sm text-alert'>{error}</div>
+                )}
                 <button
                   onClick={handleSubmit}
-                  className='border border-black rounded-lg shadow-md px-4 py-2 bg-white hover:bg-green-300 transition'
+                  disabled={submitting}
+                  className='border border-signal rounded-md px-4 py-2 bg-signal text-signal-ink font-semibold text-sm disabled:opacity-50 disabled:cursor-not-allowed'
                 >
-                  Become a pro for $4.99/mo!
+                  {submitting ? 'Redirecting…' : 'Become a pro for $4.99/mo!'}
                 </button>
               </div>
             )}
@@ -80,7 +77,7 @@ export default function Pro(){
       ) : (
         <button
           onClick={() => router.push('/login')}
-          className='py-4 px-4 rounded-lg shadow-md bg-red-200'
+          className='py-2 px-4 rounded-md bg-paper-raised border border-line text-ink text-sm font-semibold'
         >
           Sign in
         </button>

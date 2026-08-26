@@ -16,10 +16,10 @@ export default function LoadingScreen({ children }: { children: React.ReactNode 
   return (
     <div className="relative">
       {isLoading ? (
-        <div className="flex justify-center items-center h-screen bg-gray-100">
+        <div className="flex justify-center items-center h-screen bg-paper">
           <div className="flex flex-col items-center">
-            <div className="loader border-t-4 border-blue-500 border-solid w-16 h-16 rounded-full animate-spin"></div>
-            <p className="mt-4 text-lg">Loading...</p>
+            <div className="loader border-t-4 border-signal border-solid w-16 h-16 rounded-full animate-spin"></div>
+            <p className="mt-4 text-lg text-ink font-display">Loading…</p>
           </div>
         </div>
       ) : (

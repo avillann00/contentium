@@ -1,0 +1,152 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+jobs:
+  backend-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: contentium_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/contentium_test
+      DATABASE_SSL_REQUIRE: "False"
+      TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/contentium_test
+      # Dummy values so pydantic-settings' required fields resolve - CI never
+      # talks to real Stripe or issues real tokens, these just need to exist.
+      NEXTAUTH_SECRET: ci-test-secret
+      STRIPE_SECRET_KEY: sk_test_dummy
+      STRIPE_SECRET_WEBHOOK: whsec_dummy
+      STRIPE_PRICE_ID: price_dummy
+      STRIPE_SUCCESS_URL: http://localhost:3000/success
+      STRIPE_CANCEL_URL: http://localhost:3000/cancel
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+
+      - run: pip install -r requirements-dev.txt
+        working-directory: backend
+
+      - run: pytest -q
+        working-directory: backend
+
+  frontend-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+
+      - run: npx tsc --noEmit
+
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:8000
+
+      - run: npm test
+
+  security-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Catches accidentally committed credentials/keys across the whole
+      # repo's history, not just the current diff. No cloud account needed.
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      # New high/moderate advisories get published constantly for any
+      # actively-used ecosystem package - hard-failing on all of them makes
+      # the pipeline too brittle to be useful. Critical-only keeps it
+      # meaningful; npm natively supports this threshold.
+      - run: npm audit --audit-level=critical
+        working-directory: frontend
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install pip-audit
+      # pip-audit has no equivalent --audit-level flag (the underlying
+      # advisory data doesn't carry a normalized severity field the way
+      # npm's registry does), so unlike the frontend check above this fails
+      # on any known vulnerability, not just critical ones - a real asymmetry
+      # between the two ecosystems' tooling, not an inconsistency I chose.
+      - run: pip-audit -r requirements.txt
+        working-directory: backend
+
+  build-and-push:
+    runs-on: ubuntu-latest
+    needs: [backend-test, frontend-test, security-scan]
+    # Never actually triggered with real credentials - AWS_GITHUB_ACTIONS_ROLE_ARN
+    # is not configured as a repo secret, by design (see project notes).
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_GITHUB_ACTIONS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - uses: aws-actions/amazon-ecr-login@v2
+        id: ecr-login
+
+      - name: Build and push backend image
+        env:
+          REGISTRY: ${{ steps.ecr-login.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build -t "$REGISTRY/contentium-backend:$IMAGE_TAG" -t "$REGISTRY/contentium-backend:latest" backend
+          docker push "$REGISTRY/contentium-backend:$IMAGE_TAG"
+          docker push "$REGISTRY/contentium-backend:latest"
+
+      - name: Build and push frontend image
+        env:
+          REGISTRY: ${{ steps.ecr-login.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build \
+            --build-arg NEXT_PUBLIC_API_URL="" \
+            -t "$REGISTRY/contentium-frontend:$IMAGE_TAG" -t "$REGISTRY/contentium-frontend:latest" frontend
+          docker push "$REGISTRY/contentium-frontend:$IMAGE_TAG"
+          docker push "$REGISTRY/contentium-frontend:latest"

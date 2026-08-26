@@ -1,0 +1,9 @@
+# Copy to terraform.tfvars (gitignored) and fill in before ever running
+# `terraform apply` for real - these have no defaults on purpose.
+
+nextauth_secret        = ""
+stripe_secret_key      = ""
+stripe_secret_webhook  = ""
+stripe_price_id        = ""
+google_client_id       = ""
+google_client_secret   = ""

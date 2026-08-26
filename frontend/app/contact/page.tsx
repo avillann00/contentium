@@ -1,44 +1,43 @@
 'use client'
 
-import LandingNav from '../components/LandingNav'
+import SiteNav from '../components/SiteNav'
 
 export default function Contact(){
   return(
-    <div className='w-screen min-h-screen bg-blue-50 flex flex-col items-center pt-20'>
-      <LandingNav />
-
-      <section className='bg-white p-8 rounded-lg shadow-md max-w-4xl mx-auto text-black mt-10'>
-        <h3 className='text-2xl font-semibold mb-6 text-center'>Contact</h3>
+    <div className='w-screen min-h-screen bg-paper flex flex-col items-center pt-28 px-4'>
+      <SiteNav />
+      <section className='bg-paper-raised border border-line p-8 rounded-lg max-w-4xl mx-auto text-ink mt-10 w-full'>
+        <h1 className='font-display text-2xl mb-6 text-center'>Contact</h1>
         <div className='grid sm:grid-cols-2 md:grid-cols-3 gap-6 justify-center text-center'>
           <div>
-            <h5 className='text-lg font-medium'>Email</h5>
+            <h2 className='font-mono text-xs tracking-wider uppercase text-ink-soft mb-1'>Email</h2>
             <a
               href='mailto:avillann00@gmail.com'
               target='_blank'
               rel='noopener noreferrer'
-              className='text-blue-600 hover:underline'
+              className='text-signal hover:underline text-sm'
             >
               avillann00@gmail.com
             </a>
           </div>
           <div>
-            <h5 className='text-lg font-medium'>GitHub</h5>
+            <h2 className='font-mono text-xs tracking-wider uppercase text-ink-soft mb-1'>GitHub</h2>
             <a
               href='https://github.com/avillann00'
               target='_blank'
               rel='noopener noreferrer'
-              className='text-blue-600 hover:underline'
+              className='text-signal hover:underline text-sm'
             >
               GitHub Profile
             </a>
           </div>
           <div>
-            <h5 className='text-lg font-medium'>LinkedIn</h5>
+            <h2 className='font-mono text-xs tracking-wider uppercase text-ink-soft mb-1'>LinkedIn</h2>
             <a
               href='https://www.linkedin.com/in/austin-villanueva-56abbb2b2'
               target='_blank'
               rel='noopener noreferrer'
-              className='text-blue-600 hover:underline'
+              className='text-signal hover:underline text-sm'
             >
               LinkedIn Profile
             </a>
