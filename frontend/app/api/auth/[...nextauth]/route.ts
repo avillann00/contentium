@@ -3,6 +3,19 @@ import GoogleProvider from 'next-auth/providers/google';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import * as jwt from 'jsonwebtoken'
 
+// NEXT_PUBLIC_API_URL is inlined into the browser bundle at Docker *build*
+// time, so it can't reference infrastructure (like an ALB) that doesn't
+// exist yet at that point - in that deployment it's set to "" and browser
+// calls go same-origin through path-based ALB routing instead. But the
+// calls in this file run server-side (no browser origin to resolve a
+// relative URL against), so they need an absolute URL. INTERNAL_API_URL is
+// a server-only env var (no NEXT_PUBLIC_ prefix - never reaches the client
+// bundle) read at request time, so it can safely be set later, at ECS
+// runtime, from a value Terraform only knows after creating the ALB.
+// Unset locally/in docker-compose, where NEXT_PUBLIC_API_URL is already an
+// absolute URL and works fine server-side too.
+const API_URL = process.env.INTERNAL_API_URL || process.env.NEXT_PUBLIC_API_URL
+
 type AuthoritativeUser = {
   id: number
   email: string
@@ -22,7 +35,7 @@ async function fetchAuthoritativeUser(email: string): Promise<AuthoritativeUser 
   })
 
   try {
-    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/users/me/`, {
+    const res = await fetch(`${API_URL}/users/me/`, {
       headers: { Authorization: `Bearer ${provisionalToken}` },
     })
     if (!res.ok) return null
@@ -45,7 +58,7 @@ const handler = NextAuth({
         password: { label: 'Password', type: 'password' },
       },
       async authorize(credentials) {
-        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/users/login/`, {
+        const res = await fetch(`${API_URL}/users/login/`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
