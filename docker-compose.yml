@@ -1,0 +1,51 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: contentium
+      POSTGRES_USER: contentium
+      POSTGRES_PASSWORD: contentium
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U contentium"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    env_file:
+      - ./backend/.env
+    environment:
+      # Override whatever DATABASE_URL/DATABASE_SSL_REQUIRE is in backend/.env
+      # (usually pointed at Supabase for local non-Docker dev) with the
+      # compose network's own postgres service.
+      DATABASE_URL: postgresql://contentium:contentium@postgres:5432/contentium
+      DATABASE_SSL_REQUIRE: "False"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # Baked into the client bundle at build time (Next's NEXT_PUBLIC_*
+        # convention) - must be reachable from the browser, not the
+        # container network, so this is the host-mapped port, not
+        # http://backend:8000.
+        NEXT_PUBLIC_API_URL: http://localhost:8000
+    env_file:
+      - ./frontend/.env.local
+    depends_on:
+      - backend
+    ports:
+      - "3000:3000"
+
+volumes:
+  postgres_data:
